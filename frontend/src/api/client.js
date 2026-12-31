@@ -5,10 +5,17 @@
  * and the backend HTTP API.
  */
 
-export const USE_MOCK = true;
+export const USE_MOCK =
+  typeof import.meta !== 'undefined' && import.meta.env?.VITE_USE_MOCK === 'true';
 
-const API_BASE_URL =
-  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '';
+const API_BASE_URL = (
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) ||
+  ''
+)
+  .trim()
+  .replace(/\/+$/, '');
+
+const REQUEST_TIMEOUT_MS = 65000;
 
 /**
  * Clearly labelled sample data used when USE_MOCK is true.
@@ -123,6 +130,8 @@ function normalizeStory(data) {
  */
 async function requestJson(path, options = {}) {
   const url = `${API_BASE_URL}${path}`;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let response;
 
   try {
@@ -131,12 +140,20 @@ async function requestJson(path, options = {}) {
         'Content-Type': 'application/json',
         ...options.headers,
       },
+      signal: controller.signal,
       ...options,
     });
   } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error(
+        `Request timed out (${url}). The server may still be waking up — please retry.`
+      );
+    }
     throw new Error(
       `Unable to reach the server (${url}). Please check your connection or backend status.`
     );
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   let payload = null;
@@ -232,7 +249,7 @@ export async function analyzeFile(json) {
     });
   }
 
-  const data = await requestJson('/api/story/analyze', {
+  const data = await requestJson('/api/analyze', {
     method: 'POST',
     body: JSON.stringify(parsed),
   });

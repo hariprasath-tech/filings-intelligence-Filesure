@@ -54,12 +54,21 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10 text-slate-900 antialiased sm:px-6">
       <main className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex items-center justify-between gap-3">
-          <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-600/15">
-            A company&apos;s story
-          </span>
-          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-300/60">
-            Demo only
-          </span>
+          <a href="/" className="inline-flex items-center">
+            <img
+              src="/logo.png"
+              alt="Filesure"
+              className="h-6 w-auto object-contain"
+            />
+          </a>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-600/15">
+              A company&apos;s story
+            </span>
+            <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-300/60">
+              Demo only
+            </span>
+          </div>
         </div>
 
         <h1 className="mt-5 text-2xl font-semibold tracking-tight text-slate-900">

@@ -76,8 +76,8 @@ function StoryPage() {
         {loading && (
           <StateMessage
             type="loading"
-            title="Loading company story"
-            message="Preparing financial history, milestones, and filing insights..."
+            title="Server is waking up"
+            message="Loading company story, financial history, and filing insights..."
           />
         )}
 
@@ -104,15 +104,24 @@ function StoryPage() {
         {!loading && !error && !isStoryEmpty && story && (
           <div className="space-y-10 sm:space-y-14">
             <header className="border-b border-slate-200/80 pb-8 sm:pb-10">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium tracking-wide text-indigo-700 ring-1 ring-inset ring-indigo-600/15">
-                  A Company&apos;s Story
-                </span>
-                {USE_MOCK && (
-                  <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-300/60">
-                    Sample Data
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <a href="/" className="inline-flex items-center">
+                  <img
+                    src="/logo.png"
+                    alt="Filesure"
+                    className="h-7 w-auto object-contain sm:h-8"
+                  />
+                </a>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium tracking-wide text-indigo-700 ring-1 ring-inset ring-indigo-600/15">
+                    A Company&apos;s Story
                   </span>
-                )}
+                  {USE_MOCK && (
+                    <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-300/60">
+                      Sample Data
+                    </span>
+                  )}
+                </div>
               </div>
 
               <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900 sm:text-4xl">

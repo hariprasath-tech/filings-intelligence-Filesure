@@ -1,16 +1,14 @@
-function formatINR(value) {
+function formatNumber(value) {
   if (value === null || value === undefined || !Number.isFinite(Number(value))) {
     return 'Not available';
   }
 
   return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
     maximumFractionDigits: 2,
   }).format(Number(value));
 }
 
-function getYearOverYearChange(current, previous) {
+function getComparisonSentence(label, current, previous) {
   if (
     current === null ||
     current === undefined ||
@@ -27,21 +25,30 @@ function getYearOverYearChange(current, previous) {
   }
 
   const diff = currNum - prevNum;
-  const sign = diff > 0 ? '+' : diff < 0 ? '-' : '';
-  const formattedDiff = formatINR(Math.abs(diff));
-
-  if (prevNum === 0) {
+  if (diff === 0) {
     return {
-      diff,
-      label: `${sign}${formattedDiff} vs prev. year`,
+      tone: 'neutral',
+      text: `${label} stayed the same as last year`,
     };
   }
 
-  const pct = ((diff / Math.abs(prevNum)) * 100).toFixed(1);
-  const pctSign = diff > 0 ? '+' : '';
+  if (prevNum === 0) {
+    return {
+      tone: diff > 0 ? 'growth' : 'loss',
+      text:
+        diff > 0
+          ? `${label} rose by ${formatNumber(diff)} over last year`
+          : `${label} fell by ${formatNumber(Math.abs(diff))} from last year`,
+    };
+  }
+
+  const pct = Math.abs((diff / Math.abs(prevNum)) * 100).toFixed(1);
   return {
-    diff,
-    label: `${sign}${formattedDiff} (${pctSign}${pct}%) vs prev. year`,
+    tone: diff > 0 ? 'growth' : 'loss',
+    text:
+      diff > 0
+        ? `${label} grew ${pct}% over last year`
+        : `${label} fell ${pct}% from last year`,
   };
 }
 
@@ -56,83 +63,97 @@ export default function SummaryCards({ years = [], issues = [] }) {
   const latestRevenue = latest?.revenue ?? null;
   const latestProfit = latest?.profit ?? null;
 
-  const revenueChange = getYearOverYearChange(
+  const salesSentence = getComparisonSentence(
+    'Sales',
     latestRevenue,
     previous?.revenue ?? null
   );
-  const profitChange = getYearOverYearChange(
+  const profitSentence = getComparisonSentence(
+    'Profit',
     latestProfit,
     previous?.profit ?? null
   );
 
   const issueCount = Array.isArray(issues) ? issues.length : 0;
 
+  const isLoss =
+    latestProfit !== null &&
+    latestProfit !== undefined &&
+    Number.isFinite(Number(latestProfit)) &&
+    Number(latestProfit) < 0;
+
   const cards = [
     {
-      label: latest?.year ? `Latest Revenue (${latest.year})` : 'Latest Revenue',
-      value: formatINR(latestRevenue),
+      label: latest?.year ? `Sales in ${latest.year}` : 'Latest Sales',
+      value: formatNumber(latestRevenue),
       isMissing: latestRevenue === null || latestRevenue === undefined,
-      subtext: revenueChange
-        ? revenueChange.label
+      isLoss: false,
+      subtext: salesSentence
+        ? salesSentence.text
         : previous
-          ? 'Previous year change unavailable'
-          : 'No previous year data',
-      highlightChange: revenueChange,
+          ? 'Last year’s figure is not available to compare'
+          : 'First year on record',
+      tone: salesSentence?.tone || 'neutral',
     },
     {
-      label: latest?.year ? `Latest Profit (${latest.year})` : 'Latest Profit',
-      value: formatINR(latestProfit),
+      label: latest?.year ? `Profit in ${latest.year}` : 'Latest Profit',
+      value: formatNumber(latestProfit),
       isMissing: latestProfit === null || latestProfit === undefined,
-      subtext: profitChange
-        ? profitChange.label
+      isLoss,
+      subtext: profitSentence
+        ? profitSentence.text
         : previous
-          ? 'Previous year change unavailable'
-          : 'No previous year data',
-      highlightChange: profitChange,
+          ? 'Last year’s figure is not available to compare'
+          : 'First year on record',
+      tone: isLoss ? 'loss' : profitSentence?.tone || 'neutral',
     },
     {
-      label: 'Number of Issues',
+      label: 'Data Notes',
       value: String(issueCount),
       isMissing: false,
+      isLoss: false,
       subtext:
         issueCount === 0
-          ? 'No issues detected across filings'
+          ? 'Everything in the filings looks complete'
           : issueCount === 1
-            ? '1 issue flagged for review'
-            : `${issueCount} issues flagged for review`,
-      highlightChange: null,
+            ? '1 item needed special handling'
+            : `${issueCount} items needed special handling`,
+      tone: issueCount > 0 ? 'amber' : 'growth',
     },
   ];
 
+  const toneClass = {
+    growth: 'text-[#0F766E]',
+    loss: 'text-[#D94F45]',
+    amber: 'text-[#B45309]',
+    neutral: 'text-[#536175]',
+  };
+
   return (
-    <section aria-label="Key financial summary">
+    <section aria-label="Key financial summary" className="animate-fade-in">
       <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
         {cards.map((card) => (
           <div
             key={card.label}
-            className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
+            className="rounded-2xl border border-[#E7E1D8] bg-white p-6 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
           >
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#536175]">
               {card.label}
             </p>
 
             <p
               className={`mt-3 text-2xl font-semibold tracking-tight sm:text-3xl ${
-                card.isMissing ? 'text-slate-400' : 'text-slate-900'
+                card.isMissing
+                  ? 'text-[#7B8798]'
+                  : card.isLoss
+                    ? 'text-[#D94F45]'
+                    : 'text-[#10213A]'
               }`}
             >
               {card.value}
             </p>
 
-            <p
-              className={`mt-3 text-sm font-medium ${
-                card.highlightChange
-                  ? card.highlightChange.diff >= 0
-                    ? 'text-indigo-600'
-                    : 'text-slate-600'
-                  : 'text-slate-500'
-              }`}
-            >
+            <p className={`mt-3 text-sm font-medium ${toneClass[card.tone]}`}>
               {card.subtext}
             </p>
           </div>
