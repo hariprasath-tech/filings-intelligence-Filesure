@@ -693,6 +693,26 @@ export default function App() {
                   </li>
                   <li>
                     <a
+                      href="https://render.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-white"
+                    >
+                      Hosted on Render
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="https://www.mongodb.com/atlas"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-white"
+                    >
+                      MongoDB Atlas
+                    </a>
+                  </li>
+                  <li>
+                    <a
                       href="https://www.filesure.in"
                       target="_blank"
                       rel="noopener noreferrer"
