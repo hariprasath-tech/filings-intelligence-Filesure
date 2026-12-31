@@ -13,6 +13,7 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 import { analyzeFile, getStory } from './api/client';
 import AskChat from './components/AskChat';
 import CompareYears from './components/CompareYears';
+import ExplorePanel from './components/ExplorePanel';
 import FinancialChart, { formatAxisTick } from './components/FinancialChart';
 import IssueList from './components/IssueList';
 import OverviewCards from './components/OverviewCards';
@@ -432,5 +433,35 @@ describe('App integration', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Microphone permission was denied/i);
 
     delete window.SpeechRecognition;
+  });
+
+  it('ExplorePanel switches tabs with keyboard and reveals numbered dot explanations', () => {
+    render(
+      <ExplorePanel
+        story={{
+          ...LIVE_STORY,
+          years: LIVE_STORY.years.concat([
+            {
+              year: 2023,
+              financialYear: '2023-24',
+              revenue: 8.91,
+              profit: 0.77,
+              unit: 'lakhs',
+              unreliable: true,
+              events: [],
+            },
+          ]),
+          rawFilings: [{ id: 'S1' }, { id: 'S2' }],
+        }}
+      />
+    );
+
+    const overviewTab = screen.getByRole('tab', { name: 'Overview' });
+    fireEvent.keyDown(overviewTab, { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'Financials' })).toHaveAttribute('aria-selected', 'true');
+
+    const dot1 = screen.getByRole('button', { name: /Note 1: 2023-24 unreliable/i });
+    fireEvent.click(dot1);
+    expect(screen.getByRole('note')).toHaveTextContent(/8\.91 lakhs vs 638 lakhs/i);
   });
 });

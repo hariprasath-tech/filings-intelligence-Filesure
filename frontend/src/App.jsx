@@ -83,6 +83,7 @@ function RevealSection({ id, className = '', children }) {
 }
 import AskChat from './components/AskChat';
 import CompareYears from './components/CompareYears';
+import ExplorePanel from './components/ExplorePanel';
 import IssueList from './components/IssueList';
 import OverviewCards from './components/OverviewCards';
 import RawVsStory from './components/RawVsStory';
@@ -107,6 +108,41 @@ export default function App() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [shareNote, setShareNote] = useState('');
+  const spotlightRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const coarse =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(hover: none), (pointer: coarse)').matches;
+    if (reduced || coarse) return undefined;
+
+    let rafId = null;
+    let lastX = -999;
+    let lastY = -999;
+
+    const handleMove = (e) => {
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        if (spotlightRef.current) {
+          spotlightRef.current.style.setProperty('--mx', `${lastX}px`);
+          spotlightRef.current.style.setProperty('--my', `${lastY}px`);
+        }
+      });
+    };
+
+    window.addEventListener('mousemove', handleMove, { passive: true });
+    return () => {
+      window.removeEventListener('mousemove', handleMove);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -233,10 +269,15 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen bg-white text-[#1B2838] antialiased md:flex">
-      {/* Faint purple plus-mark grid and drifting ambient blobs */}
+      {/* Faint purple plus-mark grid, cursor spotlight, and drifting ambient blobs */}
       <div
         aria-hidden="true"
         className="bg-plus-grid pointer-events-none fixed inset-0 z-0 opacity-75 print:hidden"
+      />
+      <div
+        ref={spotlightRef}
+        aria-hidden="true"
+        className="bg-plus-spotlight pointer-events-none fixed inset-0 z-0 print:hidden"
       />
       <div
         aria-hidden="true"
@@ -444,6 +485,9 @@ export default function App() {
                 )}
 
                 <OverviewCards years={story.years} issues={story.issues} />
+                <div className="mt-6">
+                  <ExplorePanel story={story} />
+                </div>
               </section>
 
               <RevealSection
