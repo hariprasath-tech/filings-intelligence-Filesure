@@ -107,6 +107,7 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [shareNote, setShareNote] = useState('');
   const spotlightRef = useRef(null);
 
@@ -578,14 +579,152 @@ export default function App() {
 
         </div>
 
-        <footer className="mt-auto bg-[#1B2838] px-4 pt-8 pb-28 text-xs text-slate-200 sm:px-8 md:pb-10">
-          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 md:pr-56">
-            <p className="font-medium text-white">
-              Take-home demo. The company is made up.
-            </p>
-            <p className="text-slate-300">
-              FileSure · Figures are shown as reported in the underlying filings.
-            </p>
+        <footer className="mt-auto bg-[#0B0D12] px-4 pt-12 pb-28 text-xs text-slate-300 sm:px-8 md:pb-12 print:hidden">
+          <div className="mx-auto max-w-4xl space-y-10 md:pr-44">
+            <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <a
+                  href="/"
+                  className="inline-flex items-center rounded-lg bg-white px-2.5 py-1.5"
+                >
+                  <img
+                    src="/logo.png"
+                    alt="Filesure"
+                    className="h-5 w-auto object-contain"
+                  />
+                </a>
+                <p className="mt-3 text-xs leading-relaxed text-slate-400">
+                  Take-home demo: a company&apos;s story
+                </p>
+              </div>
+
+              <div>
+                <p className="inline-block border-b-2 border-[#A862B8] pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white">
+                  This page
+                </p>
+                <ul className="mt-3 space-y-2.5 text-slate-300">
+                  <li>
+                    <a href="#overview" className="hover:text-white">
+                      Overview
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#problems" className="hover:text-white">
+                      Problems
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#financials" className="hover:text-white">
+                      Financials
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#timeline" className="hover:text-white">
+                      Timeline
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#directors-loans" className="hover:text-white">
+                      Directors &amp; Loans
+                    </a>
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <p className="inline-block border-b-2 border-[#A862B8] pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white">
+                  Tools
+                </p>
+                <ul className="mt-3 space-y-2.5 text-slate-300">
+                  <li>
+                    <a href="#compare-years" className="hover:text-white">
+                      Compare years
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#upload" className="hover:text-white">
+                      Upload JSON
+                    </a>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setSearchOpen(true)}
+                      className="text-left hover:text-white"
+                    >
+                      Search (Ctrl+K)
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="text-left hover:text-white"
+                    >
+                      Print / Save PDF
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setChatOpen(true)}
+                      className="text-left hover:text-white"
+                    >
+                      Ask about this company
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <p className="inline-block border-b-2 border-[#A862B8] pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white">
+                  Project
+                </p>
+                <ul className="mt-3 space-y-2.5 text-slate-300">
+                  <li>
+                    <a
+                      href="https://github.com/hariprasath-tech/filings-intelligence-Filesure"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-white"
+                    >
+                      GitHub repository
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="https://www.filesure.in"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-white"
+                    >
+                      Visit filesure.in
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            {/* Rounded disclaimer box */}
+            <div className="flex items-start gap-3 rounded-xl border border-slate-800 bg-[#12151C] p-4 text-[11px] leading-relaxed text-slate-300">
+              <span
+                aria-hidden="true"
+                className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#A862B8]/60 text-[10px] font-bold text-[#A862B8]"
+              >
+                i
+              </span>
+              <p>
+                This is a take-home demo. Tarangini Packaging Private Limited
+                and every figure are made up. It is not FileSure&apos;s official
+                product.
+              </p>
+            </div>
+
+            <div className="border-t border-slate-800 pt-5 text-[11px] text-slate-400">
+              <p className="font-medium text-white">
+                Built by Hari Prasath as a take-home project.
+              </p>
+            </div>
           </div>
         </footer>
       </div>
@@ -601,6 +740,8 @@ export default function App() {
           <AskChat
             companyName={story.company?.name}
             uploadedPayload={uploadedPayload}
+            open={chatOpen}
+            onOpenChange={setChatOpen}
           />
         </>
       )}

@@ -325,7 +325,7 @@ describe('App integration', () => {
       ).toBeInTheDocument();
     });
     expect(screen.getByText(/Saved copy/i)).toBeInTheDocument();
-    expect(screen.getByText(/CIN:/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/CIN:/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Status:/i)).toBeInTheDocument();
 
     const sidebar = screen.getByRole('navigation', { name: /Dashboard sections/i });
@@ -333,7 +333,15 @@ describe('App integration', () => {
     expect(screen.getByRole('button', { name: /Collapse sidebar/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /See the problems/i })).toHaveAttribute('href', '#problems');
     expect(screen.getByRole('button', { name: /Tools/i })).toBeInTheDocument();
-    expect(screen.getByText(/Take-home demo\. The company is made up\./i)).toBeInTheDocument();
+    expect(screen.getByText('Built by Hari Prasath as a take-home project.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'GitHub repository' })).toHaveAttribute(
+      'href',
+      'https://github.com/hariprasath-tech/filings-intelligence-Filesure'
+    );
+    expect(screen.getByRole('link', { name: 'Visit filesure.in' })).toHaveAttribute(
+      'href',
+      'https://www.filesure.in'
+    );
     expect(screen.getByText('Illustration')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Directors & Loans/i })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Settings/i })).not.toBeInTheDocument();

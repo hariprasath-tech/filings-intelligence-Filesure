@@ -8,8 +8,20 @@ const SUGGESTED_QUESTIONS = [
   'Who are the directors and lenders?',
 ];
 
-export default function AskChat({ companyName = 'this company', uploadedPayload = null }) {
-  const [open, setOpen] = useState(false);
+export default function AskChat({
+  companyName = 'this company',
+  uploadedPayload = null,
+  open: controlledOpen,
+  onOpenChange,
+}) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
+  const setOpen = (next) => {
+    if (controlledOpen === undefined) {
+      setInternalOpen(next);
+    }
+    onOpenChange?.(next);
+  };
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
