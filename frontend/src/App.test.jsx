@@ -13,7 +13,7 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 import { analyzeFile, getStory } from './api/client';
 import AskChat from './components/AskChat';
 import CompareYears from './components/CompareYears';
-import FinancialChart from './components/FinancialChart';
+import FinancialChart, { formatAxisTick } from './components/FinancialChart';
 import IssueList from './components/IssueList';
 import OverviewCards from './components/OverviewCards';
 import RawVsStory from './components/RawVsStory';
@@ -143,8 +143,36 @@ describe('States & edge cases', () => {
       </div>
     );
     expect(screen.getByText(longName)).toBeInTheDocument();
+    expect(formatAxisTick(-400)).toBe('-₹400L');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Table' }));
     expect(screen.getByText(/₹10,000 crore/i)).toBeInTheDocument();
     expect(screen.getByText(/-₹450 crore \(Loss\)/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revenue' }));
+    expect(screen.queryByText(/-₹450 crore \(Loss\)/i)).not.toBeInTheDocument();
+  });
+
+  it('FinancialChart labels 2020-21 "No accounts filed" and 2023-24 "Unreliable" across Bar, Line, Area, and Table', () => {
+    render(<FinancialChart years={LIVE_STORY.years.concat([{
+      year: 2023,
+      financialYear: '2023-24',
+      revenue: 8.91,
+      profit: 0.77,
+      unit: 'lakhs',
+      unreliable: true,
+    }])} />);
+
+    expect(screen.getByText(/2020-21: No accounts filed/i)).toBeInTheDocument();
+    expect(screen.getByText(/2023-24: Unreliable/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Line' }));
+    expect(screen.getByRole('button', { name: 'Line' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Area' }));
+    expect(screen.getByRole('button', { name: 'Area' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+    expect(screen.getByRole('cell', { name: 'No accounts filed' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Unreliable' })).toBeInTheDocument();
   });
 
   it('handles 30+ years in Timeline newest first and expands source filings', () => {

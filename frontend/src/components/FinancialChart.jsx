@@ -1,9 +1,14 @@
+import { useMemo, useState } from 'react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
   Legend,
+  Line,
+  LineChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -11,7 +16,20 @@ import {
   YAxis,
 } from 'recharts';
 
-function formatIndianAmount(valueInLakhs, unit = 'lakhs') {
+const CHART_TYPES = [
+  { id: 'bar', label: 'Bar' },
+  { id: 'line', label: 'Line' },
+  { id: 'area', label: 'Area' },
+  { id: 'table', label: 'Table' },
+];
+
+const METRICS = [
+  { id: 'both', label: 'Both' },
+  { id: 'revenue', label: 'Revenue' },
+  { id: 'profit', label: 'Profit' },
+];
+
+export function formatIndianAmount(valueInLakhs, unit = 'lakhs') {
   if (
     valueInLakhs === null ||
     valueInLakhs === undefined ||
@@ -38,14 +56,16 @@ function formatIndianAmount(valueInLakhs, unit = 'lakhs') {
   return `${sign}₹${formatted} ${unit === 'lakhs' ? 'lakh' : unit}`;
 }
 
-function formatAxisTick(value) {
+export function formatAxisTick(value) {
   if (value === null || value === undefined || !Number.isFinite(Number(value))) {
     return '';
   }
   const num = Number(value);
-  return `₹${new Intl.NumberFormat('en-IN', {
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+  return `${sign}₹${new Intl.NumberFormat('en-IN', {
     maximumFractionDigits: 0,
-  }).format(num)}L`;
+  }).format(abs)}L`;
 }
 
 function toChartNumber(value) {
@@ -56,7 +76,7 @@ function toChartNumber(value) {
   return Number.isFinite(num) ? num : null;
 }
 
-function CustomTooltip({ active, payload, label }) {
+function CustomTooltip({ active, payload, label, metric = 'both' }) {
   if (!active || !payload || payload.length === 0) {
     return null;
   }
@@ -65,24 +85,32 @@ function CustomTooltip({ active, payload, label }) {
   const isLoss = row?.profit !== null && row?.profit < 0;
 
   return (
-    <div className="border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#1B2838] shadow-sm">
+    <div className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#1B2838] shadow-sm">
       <p className="font-semibold">
         {row?.financialYear || label}
-        {row?.unreliable ? ' (Unreliable)' : ''}
+        {row?.unreliable
+          ? ' · Unreliable'
+          : row?.revenue === null && row?.profit === null
+            ? ' · No accounts filed'
+            : ''}
       </p>
       <div className="mt-1.5 space-y-1 tabular-nums">
-        <p>
-          Revenue:{' '}
-          <span className="font-semibold">
-            {formatIndianAmount(row?.revenue, row?.unit)}
-          </span>
-        </p>
-        <p>
-          {isLoss ? 'Loss' : 'Profit'}:{' '}
-          <span className="font-semibold">
-            {formatIndianAmount(row?.profit, row?.unit)}
-          </span>
-        </p>
+        {(metric === 'both' || metric === 'revenue') && (
+          <p>
+            Revenue:{' '}
+            <span className="font-semibold">
+              {formatIndianAmount(row?.revenue, row?.unit)}
+            </span>
+          </p>
+        )}
+        {(metric === 'both' || metric === 'profit') && (
+          <p>
+            {isLoss ? 'Loss' : 'Profit'}:{' '}
+            <span className="font-semibold">
+              {formatIndianAmount(row?.profit, row?.unit)}
+            </span>
+          </p>
+        )}
       </div>
       {row?.source?.label && (
         <p className="mt-1.5 border-t border-slate-200 pt-1 text-[11px] text-[#1B2838]/70">
@@ -94,29 +122,260 @@ function CustomTooltip({ active, payload, label }) {
 }
 
 export default function FinancialChart({ years = [] }) {
+  const [chartType, setChartType] = useState('bar');
+  const [metric, setMetric] = useState('both');
+
   const prefersReducedMotion =
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const data = [...(Array.isArray(years) ? years : [])]
-    .filter((item) => item && item.year !== null && item.year !== undefined)
-    .sort((a, b) => Number(a.year) - Number(b.year))
-    .map((item) => ({
-      year: item.year,
-      financialYear: item.financialYear || String(item.year),
-      revenue: toChartNumber(item.revenue),
-      profit: toChartNumber(item.profit),
-      unit: item.unit || 'lakhs',
-      originalRevenue: item.originalRevenue,
-      originalProfit: item.originalProfit,
-      originalUnit: item.originalUnit,
-      unreliable: Boolean(item.unreliable),
-      source: item.source || null,
-    }));
+  const data = useMemo(
+    () =>
+      [...(Array.isArray(years) ? years : [])]
+        .filter((item) => item && item.year !== null && item.year !== undefined)
+        .sort((a, b) => Number(a.year) - Number(b.year))
+        .map((item) => {
+          const rev = toChartNumber(item.revenue);
+          const prof = toChartNumber(item.profit);
+          const isUnreliable = Boolean(item.unreliable);
+
+          return {
+            year: item.year,
+            financialYear: item.financialYear || String(item.year),
+            revenue: rev,
+            profit: prof,
+            // Connected series exclude unreliable years so Line/Area break at 2020-21 AND never connect 2023-24
+            trendRevenue: isUnreliable ? null : rev,
+            trendProfit: isUnreliable ? null : prof,
+            // Separate disconnected markers for unreliable years
+            unreliableRevenue: isUnreliable ? rev : null,
+            unreliableProfit: isUnreliable ? prof : null,
+            unit: item.unit || 'lakhs',
+            originalRevenue: item.originalRevenue,
+            originalProfit: item.originalProfit,
+            originalUnit: item.originalUnit,
+            unreliable: isUnreliable,
+            isMissing: rev === null && prof === null,
+            source: item.source || null,
+          };
+        }),
+    [years]
+  );
+
+  // Compute tight Y-axis domain so we don't show more negative range than the data needs
+  const yDomain = useMemo(() => {
+    const vals = [];
+    for (const d of data) {
+      if ((metric === 'both' || metric === 'revenue') && d.revenue !== null) {
+        vals.push(d.revenue);
+      }
+      if ((metric === 'both' || metric === 'profit') && d.profit !== null) {
+        vals.push(d.profit);
+      }
+    }
+    if (vals.length === 0) return [0, 'auto'];
+    const minVal = Math.min(...vals, 0);
+    const maxVal = Math.max(...vals, 0);
+    const minBound = minVal < 0 ? Math.floor(minVal * 1.15) : 0;
+    const maxBound = maxVal > 0 ? Math.ceil(maxVal * 1.08) : 0;
+    return [minBound, maxBound];
+  }, [data, metric]);
+
+  const missingYears = data.filter((d) => d.isMissing).map((d) => d.financialYear);
+  const unreliableYears = data.filter((d) => d.unreliable).map((d) => d.financialYear);
+
+  const showRevenue = metric === 'both' || metric === 'revenue';
+  const showProfit = metric === 'both' || metric === 'profit';
+
+  const renderChart = () => {
+    const commonProps = {
+      data,
+      margin: { top: 12, right: 12, left: 4, bottom: 4 },
+    };
+
+    const axes = (
+      <>
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+        <XAxis
+          dataKey="financialYear"
+          tickLine={false}
+          axisLine={{ stroke: '#CBD5E1' }}
+          tick={{ fontSize: 11, fill: '#1B2838' }}
+        />
+        <YAxis
+          width={64}
+          domain={yDomain}
+          tickLine={false}
+          axisLine={false}
+          tick={{ fontSize: 11, fill: '#1B2838' }}
+          tickFormatter={formatAxisTick}
+        />
+        <ReferenceLine y={0} stroke="#1B2838" strokeWidth={1.25} />
+        <Tooltip
+          content={<CustomTooltip metric={metric} />}
+          cursor={{ fill: 'rgba(91, 42, 102, 0.06)' }}
+        />
+        <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+      </>
+    );
+
+    if (chartType === 'line') {
+      return (
+        <LineChart {...commonProps}>
+          {axes}
+          {showRevenue && (
+            <Line
+              type="monotone"
+              dataKey="trendRevenue"
+              name="Revenue (₹ lakh)"
+              stroke="#A862B8"
+              strokeWidth={2.5}
+              connectNulls={false}
+              dot={{ r: 4, fill: '#A862B8', strokeWidth: 0 }}
+              isAnimationActive={!prefersReducedMotion}
+              animationDuration={650}
+            />
+          )}
+          {showProfit && (
+            <Line
+              type="monotone"
+              dataKey="trendProfit"
+              name="Profit / Loss (₹ lakh)"
+              stroke="#1B2838"
+              strokeWidth={2.5}
+              connectNulls={false}
+              dot={{ r: 4, fill: '#1B2838', strokeWidth: 0 }}
+              isAnimationActive={!prefersReducedMotion}
+              animationDuration={650}
+            />
+          )}
+          {showRevenue && (
+            <Line
+              type="monotone"
+              dataKey="unreliableRevenue"
+              name="Unreliable (not connected)"
+              stroke="none"
+              connectNulls={false}
+              dot={{ r: 6, fill: '#FFFFFF', stroke: '#8A4B08', strokeWidth: 2.5 }}
+              isAnimationActive={false}
+            />
+          )}
+          {showProfit && (
+            <Line
+              type="monotone"
+              dataKey="unreliableProfit"
+              name="Unreliable profit"
+              legendType="none"
+              stroke="none"
+              connectNulls={false}
+              dot={{ r: 5, fill: '#FFFFFF', stroke: '#8A4B08', strokeWidth: 2 }}
+              isAnimationActive={false}
+            />
+          )}
+        </LineChart>
+      );
+    }
+
+    if (chartType === 'area') {
+      return (
+        <AreaChart {...commonProps}>
+          {axes}
+          {showRevenue && (
+            <Area
+              type="monotone"
+              dataKey="trendRevenue"
+              name="Revenue (₹ lakh)"
+              stroke="#A862B8"
+              fill="#A862B8"
+              fillOpacity={0.18}
+              strokeWidth={2.5}
+              connectNulls={false}
+              dot={{ r: 4, fill: '#A862B8', strokeWidth: 0 }}
+              isAnimationActive={!prefersReducedMotion}
+              animationDuration={650}
+            />
+          )}
+          {showProfit && (
+            <Area
+              type="monotone"
+              dataKey="trendProfit"
+              name="Profit / Loss (₹ lakh)"
+              stroke="#1B2838"
+              fill="#1B2838"
+              fillOpacity={0.12}
+              strokeWidth={2.5}
+              connectNulls={false}
+              dot={{ r: 4, fill: '#1B2838', strokeWidth: 0 }}
+              isAnimationActive={!prefersReducedMotion}
+              animationDuration={650}
+            />
+          )}
+          {showRevenue && (
+            <Area
+              type="monotone"
+              dataKey="unreliableRevenue"
+              name="Unreliable (not connected)"
+              stroke="none"
+              fill="none"
+              connectNulls={false}
+              dot={{ r: 6, fill: '#FFFFFF', stroke: '#8A4B08', strokeWidth: 2.5 }}
+              isAnimationActive={false}
+            />
+          )}
+        </AreaChart>
+      );
+    }
+
+    return (
+      <BarChart {...commonProps}>
+        {axes}
+        {showRevenue && (
+          <Bar
+            dataKey="revenue"
+            name="Revenue (₹ lakh)"
+            fill="#A862B8"
+            isAnimationActive={!prefersReducedMotion}
+            animationDuration={650}
+            maxBarSize={36}
+          >
+            {data.map((entry) => (
+              <Cell
+                key={`rev-${entry.year}`}
+                fill={entry.unreliable ? '#8A4B08' : '#A862B8'}
+              />
+            ))}
+          </Bar>
+        )}
+        {showProfit && (
+          <Bar
+            dataKey="profit"
+            name="Profit / Loss (₹ lakh)"
+            fill="#1B2838"
+            isAnimationActive={!prefersReducedMotion}
+            animationDuration={650}
+            maxBarSize={36}
+          >
+            {data.map((entry) => (
+              <Cell
+                key={`prof-${entry.year}`}
+                fill={
+                  entry.unreliable
+                    ? '#8A4B08'
+                    : entry.profit !== null && entry.profit < 0
+                      ? '#5B2A66'
+                      : '#1B2838'
+                }
+              />
+            ))}
+          </Bar>
+        )}
+      </BarChart>
+    );
+  };
 
   return (
-    <section aria-labelledby="financials-heading" className="border-t border-slate-200 pt-10">
+    <section aria-labelledby="financials-heading" className="pt-2">
       <div className="max-w-[70ch]">
         <h2
           id="financials-heading"
@@ -125,95 +384,104 @@ export default function FinancialChart({ years = [] }) {
           Revenue and profit by year
         </h2>
         <p className="mt-1 text-sm text-[#1B2838]/75">
-          All chart bars are converted to ₹ lakh for one consistent scale. Losses
-          appear below zero, and missing years are left blank (never 0).
+          All figures converted to ₹ lakh for one consistent scale. Losses go
+          below zero; missing years stay blank.
         </p>
       </div>
+
+      {/* Controls: Chart type + Metric switches */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chart view">
+          {CHART_TYPES.map((t) => {
+            const active = chartType === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setChartType(t.id)}
+                aria-pressed={active}
+                className={`inline-flex min-h-[44px] items-center rounded-lg border px-3.5 text-xs font-semibold ${
+                  active
+                    ? 'border-[#5B2A66] bg-[#5B2A66] text-white'
+                    : 'border-slate-300 bg-white text-[#1B2838] hover:bg-slate-50'
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Metric filter">
+          {METRICS.map((m) => {
+            const active = metric === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setMetric(m.id)}
+                aria-pressed={active}
+                className={`inline-flex min-h-[44px] items-center rounded-lg border px-3.5 text-xs font-semibold ${
+                  active
+                    ? 'border-[#1B2838] bg-[#1B2838] text-white'
+                    : 'border-slate-300 bg-white text-[#1B2838] hover:bg-slate-50'
+                }`}
+              >
+                {m.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Visible status labels for missing and unreliable years in every view */}
+      {(missingYears.length > 0 || unreliableYears.length > 0) && (
+        <div className="mt-3 flex flex-wrap gap-2 text-xs">
+          {missingYears.map((fy) => (
+            <span
+              key={`miss-${fy}`}
+              className="inline-flex items-center rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 font-medium text-[#1B2838] tabular-nums"
+            >
+              {fy}: No accounts filed
+            </span>
+          ))}
+          {unreliableYears.map((fy) => (
+            <span
+              key={`unrel-${fy}`}
+              className="inline-flex items-center rounded-md border border-[#8A4B08]/35 bg-[#8A4B08]/10 px-2.5 py-1 font-semibold text-[#8A4B08] tabular-nums"
+            >
+              {fy}: Unreliable (separate marker, not connected)
+            </span>
+          ))}
+        </div>
+      )}
 
       {data.length === 0 ? (
         <p className="mt-6 text-sm text-[#1B2838]/75">
           No yearly financial figures are available.
         </p>
       ) : (
-        <div className="mt-6 space-y-8">
-          <div className="h-72 w-full border border-slate-200 bg-white p-3 sm:h-80 sm:p-5">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={data}
-                margin={{ top: 12, right: 12, left: 0, bottom: 4 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke="#E2E8F0"
-                />
-                <XAxis
-                  dataKey="financialYear"
-                  tickLine={false}
-                  axisLine={{ stroke: '#CBD5E1' }}
-                  tick={{ fontSize: 11, fill: '#1B2838' }}
-                />
-                <YAxis
-                  width={56}
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 11, fill: '#1B2838' }}
-                  tickFormatter={formatAxisTick}
-                />
-                <ReferenceLine y={0} stroke="#1B2838" strokeWidth={1.25} />
-                <Tooltip
-                  content={<CustomTooltip />}
-                  cursor={{ fill: 'rgba(91, 42, 102, 0.06)' }}
-                />
-                <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
-                <Bar
-                  dataKey="revenue"
-                  name="Revenue (₹ lakh)"
-                  fill="#A862B8"
-                  isAnimationActive={!prefersReducedMotion}
-                  animationDuration={650}
-                  maxBarSize={36}
-                >
-                  {data.map((entry) => (
-                    <Cell
-                      key={`rev-${entry.year}`}
-                      fill={entry.unreliable ? '#8A4B08' : '#A862B8'}
-                    />
-                  ))}
-                </Bar>
-                <Bar
-                  dataKey="profit"
-                  name="Profit / Loss (₹ lakh)"
-                  fill="#1B2838"
-                  isAnimationActive={!prefersReducedMotion}
-                  animationDuration={650}
-                  maxBarSize={36}
-                >
-                  {data.map((entry) => (
-                    <Cell
-                      key={`prof-${entry.year}`}
-                      fill={
-                        entry.unreliable
-                          ? '#8A4B08'
-                          : entry.profit !== null && entry.profit < 0
-                            ? '#5B2A66'
-                            : '#1B2838'
-                      }
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+        <div className="mt-5 space-y-8">
+          {chartType !== 'table' && (
+            <div className="h-72 w-full rounded-xl border border-slate-200 bg-white p-3 sm:h-80 sm:p-5">
+              <ResponsiveContainer width="100%" height="100%">
+                {renderChart()}
+              </ResponsiveContainer>
+            </div>
+          )}
 
-          {/* Matching annual-report table */}
-          <div className="overflow-x-auto border-y border-slate-200">
+          {/* Table: always shown when chartType === 'table', and always visible in Print */}
+          <div
+            className={`overflow-x-auto border-y border-slate-200 ${
+              chartType === 'table' ? 'block' : 'hidden print:block'
+            }`}
+          >
             <table className="w-full min-w-[540px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-[#1B2838]/75">
                   <th className="py-3 pr-4">Financial year</th>
-                  <th className="py-3 pr-4">Revenue</th>
-                  <th className="py-3 pr-4">Profit / Loss</th>
+                  {showRevenue && <th className="py-3 pr-4">Revenue</th>}
+                  {showProfit && <th className="py-3 pr-4">Profit / Loss</th>}
                   <th className="py-3 pr-4">Note</th>
                 </tr>
               </thead>
@@ -225,25 +493,29 @@ export default function FinancialChart({ years = [] }) {
                       <td className="py-3 pr-4 font-semibold text-[#1B2838]">
                         {row.financialYear}
                       </td>
-                      <td className="py-3 pr-4 text-[#1B2838]">
-                        {formatIndianAmount(row.revenue, row.unit)}
-                      </td>
-                      <td className="py-3 pr-4 text-[#1B2838]">
-                        {row.profit === null ? (
-                          'Not available'
-                        ) : (
-                          <span>
-                            {formatIndianAmount(row.profit, row.unit)}
-                            {isLoss ? ' (Loss)' : ''}
-                          </span>
-                        )}
-                      </td>
+                      {showRevenue && (
+                        <td className="py-3 pr-4 text-[#1B2838]">
+                          {formatIndianAmount(row.revenue, row.unit)}
+                        </td>
+                      )}
+                      {showProfit && (
+                        <td className="py-3 pr-4 text-[#1B2838]">
+                          {row.profit === null ? (
+                            'Not available'
+                          ) : (
+                            <span>
+                              {formatIndianAmount(row.profit, row.unit)}
+                              {isLoss ? ' (Loss)' : ''}
+                            </span>
+                          )}
+                        </td>
+                      )}
                       <td className="py-3 pr-4 text-xs text-[#1B2838]/75">
                         {row.unreliable ? (
                           <span className="font-semibold text-[#8A4B08]">
-                            Unreliable figure
+                            Unreliable
                           </span>
-                        ) : row.revenue === null ? (
+                        ) : row.isMissing ? (
                           'No accounts filed'
                         ) : row.originalUnit &&
                           row.originalUnit.toLowerCase() !== 'lakhs' ? (
