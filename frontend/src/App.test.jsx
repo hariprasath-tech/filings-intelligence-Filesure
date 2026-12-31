@@ -330,9 +330,10 @@ describe('App integration', () => {
     expect(screen.getAllByText(/CIN:/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Status:/i)).toBeInTheDocument();
 
-    const sidebar = screen.getByRole('navigation', { name: /Dashboard sections/i });
-    expect(sidebar).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Collapse sidebar/i })).toBeInTheDocument();
+    const topNav = screen.getByRole('navigation', { name: /Dashboard sections/i });
+    expect(topNav).toBeInTheDocument();
+    expect(topNav).toHaveTextContent(/Overview/i);
+    expect(topNav).toHaveTextContent(/Settings/i);
     expect(screen.getByRole('link', { name: /See the problems/i })).toHaveAttribute('href', '#problems');
     expect(screen.getByRole('button', { name: /Tools/i })).toBeInTheDocument();
     expect(screen.getByText('Built by Hari Prasath as a take-home project.')).toBeInTheDocument();

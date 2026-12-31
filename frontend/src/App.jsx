@@ -132,7 +132,6 @@ export default function App() {
   const [isCustomStory, setIsCustomStory] = useState(false);
   const [uploadedPayload, setUploadedPayload] = useState(null);
   const [activeSection, setActiveSection] = useState('overview');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -350,7 +349,7 @@ export default function App() {
   })();
 
   return (
-    <div className="relative min-h-screen bg-white text-[#1B2838] antialiased md:flex">
+    <div className="relative min-h-screen bg-white text-[#1B2838] antialiased">
       {/* Faint purple plus-mark grid, cursor spotlight, and drifting ambient blobs */}
       <div
         aria-hidden="true"
@@ -373,19 +372,17 @@ export default function App() {
       <SidebarNav
         activeSection={activeSection}
         onSelectSection={setActiveSection}
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
         lang={lang}
       />
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        {/* Slim top bar: mobile-only logo, search, Tools menu */}
-        <header className="border-b border-slate-200 bg-white px-4 py-3 sm:px-8 print:hidden">
-          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+        {/* Sticky top bar: logo, section nav links, search, Tools menu */}
+        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-8 print:hidden">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-4">
               <a
                 href="/"
-                className="inline-flex min-h-[44px] items-center md:hidden"
+                className="inline-flex min-h-[44px] shrink-0 items-center"
                 aria-label="FileSure home"
               >
                 <img
@@ -394,6 +391,28 @@ export default function App() {
                   className="h-6 w-auto object-contain"
                 />
               </a>
+
+              <nav aria-label="Dashboard sections" className="hidden items-center gap-1 md:flex">
+                {NAV_ITEMS.map((item) => {
+                  const isActive = activeSection === item.id;
+                  return (
+                    <a
+                      key={item.id}
+                      href={`#${item.id}`}
+                      onClick={() => setActiveSection(item.id)}
+                      aria-current={isActive ? 'location' : undefined}
+                      className={`inline-flex min-h-[38px] items-center rounded-lg px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                        isActive
+                          ? 'bg-[#5B2A66] text-white'
+                          : 'text-[#1B2838] hover:bg-[#5B2A66]/10'
+                      }`}
+                    >
+                      {t(lang, item.labelKey)}
+                    </a>
+                  );
+                })}
+              </nav>
+
               {story?.isSnapshot && !isCustomStory && (
                 <span className="rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-medium text-[#1B2838]/80">
                   {t(lang, 'app.savedCopy')}
