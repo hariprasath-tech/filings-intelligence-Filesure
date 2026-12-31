@@ -162,12 +162,26 @@ export default function OverviewCards({ years = [], issues = [] }) {
       value: formatIndianAmount(animatedRevenue, latestReliable?.unit),
       note: getComparisonNote(latestReliable, previousYear, 'revenue'),
       isAmber: Boolean(previousYear?.unreliable),
+      borderColor: '#5B2A66',
+      iconBg: 'bg-[#5B2A66]/10 text-[#5B2A66]',
+      icon: (
+        <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4" aria-hidden="true">
+          <path d="M3 15h3V9H3v6zm5 0h3V5H8v10zm5 0h3v-4h-3v4z" />
+        </svg>
+      ),
     },
     {
       title: `Latest reliable ${isLoss ? 'loss' : 'profit'} · ${reliableFy}`,
       value: formatIndianAmount(animatedProfit, latestReliable?.unit),
       note: getComparisonNote(latestReliable, previousYear, 'profit'),
       isAmber: Boolean(previousYear?.unreliable),
+      borderColor: '#0F766E',
+      iconBg: 'bg-[#0F766E]/10 text-[#0F766E]',
+      icon: (
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 14l5-5 4 3 5-6" />
+        </svg>
+      ),
     },
     {
       title: `Data problems · Through ${reliableFy}`,
@@ -177,6 +191,13 @@ export default function OverviewCards({ years = [], issues = [] }) {
           ? 'No inconsistencies found'
           : `${issueCount} ${issueCount === 1 ? 'problem' : 'problems'} flagged below`,
       isAmber: issueCount > 0,
+      borderColor: '#8A4B08',
+      iconBg: 'bg-[#8A4B08]/10 text-[#8A4B08]',
+      icon: (
+        <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4" aria-hidden="true">
+          <path fillRule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
+        </svg>
+      ),
     },
   ];
 
@@ -186,11 +207,17 @@ export default function OverviewCards({ years = [], issues = [] }) {
         {cards.map((card) => (
           <div
             key={card.title}
-            className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+            style={{ borderTopColor: card.borderColor }}
+            className="rounded-xl border border-t-4 border-slate-200 bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0"
           >
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#1B2838]/75 tabular-nums">
-              {card.title}
-            </p>
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#1B2838]/75 tabular-nums">
+                {card.title}
+              </p>
+              <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${card.iconBg}`}>
+                {card.icon}
+              </span>
+            </div>
             <p className="mt-2.5 text-2xl font-bold text-[#1B2838] tabular-nums">
               {card.value}
             </p>

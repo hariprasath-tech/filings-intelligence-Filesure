@@ -282,6 +282,7 @@ describe('App integration', () => {
     expect(screen.getByRole('link', { name: /See the problems/i })).toHaveAttribute('href', '#problems');
     expect(screen.getByRole('button', { name: /Tools/i })).toBeInTheDocument();
     expect(screen.getByText(/Take-home demo\. The company is made up\./i)).toBeInTheDocument();
+    expect(screen.getByText('Illustration')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Directors & Loans/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Settings/i })).toBeInTheDocument();
   });

@@ -1,6 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { analyzeFile, getStory } from './api/client';
 
+function PackagingIllustration() {
+  return (
+    <figure className="shrink-0 text-center">
+      <svg
+        viewBox="0 0 180 130"
+        fill="none"
+        role="img"
+        aria-label="Illustration of packaging boxes and dispatch"
+        className="mx-auto h-28 w-40 sm:h-32 sm:w-44"
+      >
+        <rect x="14" y="20" width="152" height="92" rx="14" fill="rgba(255,255,255,0.12)" />
+        {/* Main corrugated box */}
+        <path d="M48 64L84 48L120 64V96L84 112L48 96V64Z" fill="#F8F7F4" fillOpacity="0.95" />
+        <path d="M48 64L84 80L120 64" stroke="#5B2A66" strokeWidth="2.5" strokeLinejoin="round" />
+        <line x1="84" y1="80" x2="84" y2="112" stroke="#5B2A66" strokeWidth="2.5" />
+        <path d="M64 56L100 72" stroke="#A862B8" strokeWidth="3" strokeLinecap="round" />
+        {/* Smaller side box */}
+        <rect x="114" y="72" width="32" height="28" rx="4" fill="#FDE68A" />
+        <line x1="114" y1="82" x2="146" y2="82" stroke="#8A4B08" strokeWidth="2" />
+        {/* Subtle check badge */}
+        <circle cx="42" cy="40" r="10" fill="#2DD4BF" />
+        <path d="M38 40L41 43L47 37" stroke="#1B2838" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <figcaption className="mt-1 text-[11px] font-medium text-white/80">
+        Illustration
+      </figcaption>
+    </figure>
+  );
+}
+
 function RevealSection({ id, className = '', children }) {
   const ref = useRef(null);
   const [visible, setVisible] = useState(() => {
@@ -329,53 +359,63 @@ export default function App() {
           )}
 
           {!loading && !error && !isStoryEmpty && story && (
-            <main className="space-y-12 pt-8">
-              <section id="overview" className="scroll-mt-6 max-w-[70ch]">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#5B2A66]">
-                  A company&apos;s story
-                </p>
+            <main className="space-y-10 pt-6">
+              <section id="overview" className="scroll-mt-6">
+                <div className="rounded-2xl bg-gradient-to-br from-[#5B2A66] to-[#A862B8] p-6 text-white shadow-sm sm:p-8 print:bg-none print:p-0 print:text-[#1B2838]">
+                  <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+                    <div className="max-w-[70ch]">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-white/85 print:text-[#5B2A66]">
+                        A company&apos;s story
+                      </p>
 
-                <h1 className="mt-2 break-words text-2xl font-bold tracking-tight text-[#1B2838] sm:text-4xl">
-                  {story.company?.name || 'Unnamed Company'}
-                </h1>
+                      <h1 className="mt-2 break-words text-2xl font-bold tracking-tight text-white sm:text-4xl print:text-[#1B2838]">
+                        {story.company?.name || 'Unnamed Company'}
+                      </h1>
 
-                <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm text-[#1B2838]/85 tabular-nums">
-                  <div>
-                    <dt className="inline font-semibold text-[#1B2838]">CIN: </dt>
-                    <dd className="inline">{story.company?.cin || 'Not available'}</dd>
+                      <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm text-white/90 tabular-nums print:text-[#1B2838]">
+                        <div>
+                          <dt className="inline font-semibold">CIN: </dt>
+                          <dd className="inline">{story.company?.cin || 'Not available'}</dd>
+                        </div>
+                        <div>
+                          <dt className="inline font-semibold">Status: </dt>
+                          <dd className="inline">{story.company?.status || 'Not available'}</dd>
+                        </div>
+                      </dl>
+
+                      {story.summary && (
+                        <p className="mt-4 text-base leading-relaxed text-white/95 print:text-[#1B2838]">
+                          {story.summary.split('. ')[0]}.
+                        </p>
+                      )}
+
+                      <div className="mt-5 flex flex-wrap items-center gap-3 print:hidden">
+                        <a
+                          href="#problems"
+                          className="inline-flex min-h-[44px] items-center rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-[#5B2A66] shadow-xs hover:bg-slate-100"
+                        >
+                          See the problems ({story.issues?.length || 0})
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          className="inline-flex min-h-[44px] items-center rounded-lg border border-white/50 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20"
+                        >
+                          Print / Save PDF
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="print:hidden">
+                      <PackagingIllustration />
+                    </div>
                   </div>
-                  <div>
-                    <dt className="inline font-semibold text-[#1B2838]">Status: </dt>
-                    <dd className="inline">{story.company?.status || 'Not available'}</dd>
-                  </div>
-                </dl>
-
-                {story.summary && (
-                  <p className="mt-4 max-w-[70ch] text-base leading-relaxed text-[#1B2838]/90">
-                    {story.summary.split('. ')[0]}.
-                  </p>
-                )}
-
-                <div className="mt-5 flex flex-wrap items-center gap-3 print:hidden">
-                  <a
-                    href="#problems"
-                    className="inline-flex min-h-[44px] items-center rounded-lg bg-[#5B2A66] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#492152]"
-                  >
-                    See the problems ({story.issues?.length || 0})
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#1B2838] hover:bg-slate-50"
-                  >
-                    Print / Save PDF
-                  </button>
                 </div>
 
                 {shareNote && (
                   <p
                     role="status"
-                    className="mt-2.5 text-xs font-medium text-[#5B2A66] print:hidden"
+                    className="mt-3 text-xs font-medium text-[#5B2A66] print:hidden"
                   >
                     {shareNote}
                   </p>
@@ -384,7 +424,10 @@ export default function App() {
                 <OverviewCards years={story.years} issues={story.issues} />
               </section>
 
-              <RevealSection id="problems" className="scroll-mt-6">
+              <RevealSection
+                id="problems"
+                className="scroll-mt-6 rounded-2xl bg-[#F7F2FA] p-5 sm:p-8 print:bg-white print:p-0"
+              >
                 <IssueList issues={story.issues} />
                 <div className="mt-10">
                   <RawVsStory
@@ -395,21 +438,24 @@ export default function App() {
                 </div>
               </RevealSection>
 
-              <RevealSection id="financials" className="scroll-mt-6">
+              <RevealSection id="financials" className="scroll-mt-6 rounded-2xl bg-white p-2 sm:p-4">
                 <FinancialChart years={story.years} />
                 <div id="compare-years" className="scroll-mt-6">
                   <CompareYears years={story.years} />
                 </div>
               </RevealSection>
 
-              <RevealSection id="timeline" className="scroll-mt-6">
+              <RevealSection
+                id="timeline"
+                className="scroll-mt-6 rounded-2xl bg-[#F7F2FA] p-5 sm:p-8 print:bg-white print:p-0"
+              >
                 <Timeline years={story.years} />
               </RevealSection>
 
               <section
                 id="directors-loans"
                 aria-labelledby="directors-loans-heading"
-                className="scroll-mt-6 border-t border-slate-200 pt-10"
+                className="scroll-mt-6 rounded-2xl bg-white p-2 sm:p-4"
               >
                 <div className="max-w-[70ch]">
                   <h2
@@ -441,7 +487,10 @@ export default function App() {
                 </div>
               </section>
 
-              <div id="upload" className="scroll-mt-6">
+              <div
+                id="upload"
+                className="scroll-mt-6 rounded-2xl bg-[#F7F2FA] p-5 sm:p-8 print:hidden"
+              >
                 <UploadBox
                   onAnalyze={handleAnalyze}
                   onResetToSample={loadStory}
