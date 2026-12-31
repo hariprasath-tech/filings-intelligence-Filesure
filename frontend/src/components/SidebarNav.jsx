@@ -5,7 +5,6 @@ const NAV_ITEMS = [
   { id: 'timeline', label: 'Timeline', short: 'Timeline' },
   { id: 'directors-loans', label: 'Directors & Loans', short: 'Board' },
   { id: 'upload', label: 'Upload', short: 'Upload' },
-  { id: 'settings', label: 'Settings', short: 'Settings' },
 ];
 
 export { NAV_ITEMS };
@@ -18,14 +17,14 @@ export default function SidebarNav({
 }) {
   return (
     <>
-      {/* Desktop / tablet left sidebar */}
+      {/* Desktop / tablet sticky left sidebar */}
       <aside
         aria-label="Primary sections"
-        className={`hidden shrink-0 border-r border-slate-200 bg-white md:flex md:flex-col print:hidden ${
+        className={`hidden shrink-0 border-r border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-screen md:flex-col md:overflow-y-auto print:hidden ${
           collapsed ? 'w-20' : 'w-60'
         }`}
       >
-        <div className="sticky top-0 flex h-screen flex-col justify-between p-4">
+        <div className="flex flex-1 flex-col justify-between p-4">
           <div>
             <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-4">
               <a

@@ -85,12 +85,21 @@ function normalizeStory(data, { isSnapshot = false } = {}) {
       }))
     : [];
 
+  const notes = Array.isArray(data.notes)
+    ? data.notes.map((n) => ({
+        year: toNullableNumber(n?.year),
+        title: typeof n?.title === 'string' ? n.title : 'Note',
+        detail: typeof n?.detail === 'string' ? n.detail : '',
+      }))
+    : [];
+
   return {
     isSnapshot,
     company: { name: companyName, cin, status },
     summary,
     years,
     issues,
+    notes,
     rawFilings: Array.isArray(data.rawFilings) ? data.rawFilings : [],
   };
 }
@@ -137,6 +146,11 @@ async function requestJson(path, options = {}, timeoutMs = ANALYZE_TIMEOUT_MS) {
   } else {
     const text = await response.text();
     if (!response.ok) {
+      if (response.status >= 500) {
+        throw new Error(
+          'Could not reach the backend server. Please check that the API is running and try again.'
+        );
+      }
       throw new Error(
         text?.trim() ||
           `Server request failed (HTTP ${response.status}). Please try again.`
@@ -153,7 +167,9 @@ async function requestJson(path, options = {}, timeoutMs = ANALYZE_TIMEOUT_MS) {
     const serverMessage =
       payload?.error ||
       payload?.message ||
-      `Server returned HTTP ${response.status}.`;
+      (response.status >= 500
+        ? 'Could not reach the backend server. Please check that the API is running and try again.'
+        : `Server returned HTTP ${response.status}.`);
     throw new Error(serverMessage);
   }
 

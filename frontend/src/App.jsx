@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { analyzeFile, getStory } from './api/client';
 
 function PackagingIllustration() {
   return (
-    <figure className="shrink-0 text-center">
+    <figure className="animate-float-gentle shrink-0 text-center">
       <svg
         viewBox="0 0 180 130"
         fill="none"
@@ -83,7 +83,6 @@ function RevealSection({ id, className = '', children }) {
 }
 import AskChat from './components/AskChat';
 import CompareYears from './components/CompareYears';
-import FinancialChart from './components/FinancialChart';
 import IssueList from './components/IssueList';
 import OverviewCards from './components/OverviewCards';
 import RawVsStory from './components/RawVsStory';
@@ -92,6 +91,8 @@ import SidebarNav, { NAV_ITEMS } from './components/SidebarNav';
 import StateMessage from './components/StateMessage';
 import Timeline from './components/Timeline';
 import UploadBox from './components/UploadBox';
+
+const FinancialChart = lazy(() => import('./components/FinancialChart'));
 
 export default function App() {
   const [story, setStory] = useState(null);
@@ -122,8 +123,15 @@ export default function App() {
   }, []);
 
   const handleCopyShareLink = useCallback(async () => {
+    const showTemporaryNote = (msg) => {
+      setShareNote(msg);
+      setTimeout(() => {
+        setShareNote((curr) => (curr === msg ? '' : curr));
+      }, 3000);
+    };
+
     if (isCustomStory) {
-      setShareNote(
+      showTemporaryNote(
         'Share link is for the sample company only — uploaded filings stay on your device.'
       );
       return;
@@ -135,9 +143,9 @@ export default function App() {
       if (navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
       }
-      setShareNote('Copied sample company link.');
+      showTemporaryNote('Copied sample company link.');
     } catch {
-      setShareNote(`Share URL: ${url}`);
+      showTemporaryNote(`Share URL: ${url}`);
     }
   }, [isCustomStory]);
 
@@ -224,7 +232,21 @@ export default function App() {
     );
 
   return (
-    <div className="min-h-screen bg-white text-[#1B2838] antialiased md:flex">
+    <div className="relative min-h-screen bg-white text-[#1B2838] antialiased md:flex">
+      {/* Faint purple plus-mark grid and drifting ambient blobs */}
+      <div
+        aria-hidden="true"
+        className="bg-plus-grid pointer-events-none fixed inset-0 z-0 opacity-75 print:hidden"
+      />
+      <div
+        aria-hidden="true"
+        className="animate-blob-drift pointer-events-none fixed -top-28 right-8 z-0 h-72 w-72 rounded-full bg-[#A862B8]/12 blur-3xl print:hidden"
+      />
+      <div
+        aria-hidden="true"
+        className="animate-blob-drift pointer-events-none fixed bottom-12 left-16 z-0 h-64 w-64 rounded-full bg-[#5B2A66]/10 blur-3xl print:hidden"
+      />
+
       <SidebarNav
         activeSection={activeSection}
         onSelectSection={setActiveSection}
@@ -232,14 +254,14 @@ export default function App() {
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
       />
 
-      <div className="min-w-0 flex-1 pb-20 md:pb-10">
-        {/* Slim top bar: logo, search, Tools menu */}
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        {/* Slim top bar: mobile-only logo, search, Tools menu */}
         <header className="border-b border-slate-200 bg-white px-4 py-3 sm:px-8 print:hidden">
           <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <a
                 href="/"
-                className="inline-flex min-h-[44px] items-center"
+                className="inline-flex min-h-[44px] items-center md:hidden"
                 aria-label="FileSure home"
               >
                 <img
@@ -281,7 +303,7 @@ export default function App() {
                 {toolsOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 z-40 mt-1.5 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+                    className="animate-panel-pop absolute right-0 z-40 mt-1.5 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
                   >
                     <a
                       role="menuitem"
@@ -428,7 +450,7 @@ export default function App() {
                 id="problems"
                 className="scroll-mt-6 rounded-2xl bg-[#F7F2FA] p-5 sm:p-8 print:bg-white print:p-0"
               >
-                <IssueList issues={story.issues} />
+                <IssueList issues={story.issues} notes={story.notes} />
                 <div className="mt-10">
                   <RawVsStory
                     rawFilings={story.rawFilings}
@@ -439,7 +461,15 @@ export default function App() {
               </RevealSection>
 
               <RevealSection id="financials" className="scroll-mt-6 rounded-2xl bg-white p-2 sm:p-4">
-                <FinancialChart years={story.years} />
+                <Suspense
+                  fallback={
+                    <div className="border border-slate-200 p-6 text-sm text-[#1B2838]/75">
+                      Loading financial chart...
+                    </div>
+                  }
+                >
+                  <FinancialChart years={story.years} />
+                </Suspense>
                 <div id="compare-years" className="scroll-mt-6">
                   <CompareYears years={story.years} />
                 </div>
@@ -499,32 +529,13 @@ export default function App() {
                   error={uploadError}
                 />
               </div>
-
-              <section
-                id="settings"
-                aria-labelledby="settings-heading"
-                className="scroll-mt-6 border-t border-slate-200 pt-10 print:hidden"
-              >
-                <div className="max-w-[70ch]">
-                  <h2
-                    id="settings-heading"
-                    className="text-xl font-bold tracking-tight text-[#1B2838] sm:text-2xl"
-                  >
-                    Settings
-                  </h2>
-                  <p className="mt-1 text-sm text-[#1B2838]/75">
-                    Display preferences (theme, units, text size, reduced motion)
-                    will be configured here.
-                  </p>
-                </div>
-              </section>
             </main>
           )}
 
         </div>
 
-        <footer className="mt-12 bg-[#1B2838] px-4 py-8 text-xs text-slate-200 sm:px-8">
-          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2">
+        <footer className="mt-auto bg-[#1B2838] px-4 pt-8 pb-28 text-xs text-slate-200 sm:px-8 md:pb-10">
+          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 md:pr-56">
             <p className="font-medium text-white">
               Take-home demo. The company is made up.
             </p>

@@ -219,13 +219,13 @@ export function detectIssues(payload) {
       issues.push({
         year: resolveStartYear(loanRepaid),
         title: 'Loan repayment dated before loan registration',
-        detail: `${loanRepaid.id} ("Loan repaid" on ${formatReadableDate(loanRepaid.filed)}) is dated earlier than ${loanReg.id} ("Loan registered" on ${formatReadableDate(loanReg.filed)}).`,
-        handling: 'Kept both dates as filed without guessing a correction, and sorted the timeline by date.',
+        detail: `${loanRepaid.id} ("Loan repaid" on ${formatReadableDate(loanRepaid.filed)}) is dated earlier than ${loanReg.id} ("Loan registered" on ${formatReadableDate(loanReg.filed)}). Because ID ${loanRepaid.id} suggests a later filing than ${loanReg.id}, the date may be wrong.`,
+        handling: 'Kept both dates as filed without correcting them, and sorted the timeline by date.',
       });
     }
   }
 
-  // 6. Sudden drop or jump across consecutive Accounts years (e.g. > 80% drop or > 5x jump)
+  // 6. Sudden drop across consecutive Accounts years (< 20%) — 2024-25 jump is noted as a side effect
   const resolvedAccounts = accountYears.map((y) => {
     const list = accountsByYear.get(y);
     const latest = [...list].sort(
@@ -250,20 +250,72 @@ export function detectIssues(payload) {
       curr.revenueLakhs > 0
     ) {
       const ratio = curr.revenueLakhs / prev.revenueLakhs;
-      if (ratio < 0.2 || ratio > 5) {
-        const direction = ratio < 0.2 ? 'drop' : 'jump';
+      if (ratio < 0.2) {
+        const next = resolvedAccounts[i + 1];
+        const nextNote =
+          next && next.revenueLakhs / curr.revenueLakhs > 5
+            ? ` As a side effect, ${next.filing.financial_year || next.year} (${next.revenueLakhs} lakhs) appears as a sharp jump when compared with this year.`
+            : '';
         issues.push({
           year: curr.year,
-          title: `Unusual revenue ${direction} in ${curr.filing.financial_year || curr.year}`,
-          detail: `${curr.filing.id} reports ${curr.filing.revenue} ${curr.filing.unit} (${curr.revenueLakhs} lakhs) vs ${prev.revenueLakhs} lakhs in ${prev.filing.financial_year || prev.year}.`,
+          title: `Unusual revenue drop in ${curr.filing.financial_year || curr.year}`,
+          detail: `${curr.filing.id} reports ${curr.filing.revenue} ${curr.filing.unit} (${curr.revenueLakhs} lakhs) vs ${prev.revenueLakhs} lakhs in ${prev.filing.financial_year || prev.year}.${nextNote}`,
           handling:
-            direction === 'drop'
-              ? 'Shown as reported and marked unreliable, so it is left out of year-over-year comparisons.'
-              : 'Shown as reported without altering the figure, and excluded from comparing against the unreliable prior year.',
+            'Shown as reported and marked unreliable, so it is left out of year-over-year comparisons.',
         });
       }
     }
   }
 
   return issues;
+}
+
+/**
+ * Pure function that returns contextual notes (not counted as problems).
+ */
+export function detectNotes(payload) {
+  const filings = Array.isArray(payload?.filings) ? payload.filings : [];
+  const notes = [];
+
+  const accounts = filings.filter((f) => f?.form === 'Accounts');
+  const accountsByYear = new Map();
+  for (const acc of accounts) {
+    const y = resolveStartYear(acc);
+    if (y === null) continue;
+    if (!accountsByYear.has(y)) accountsByYear.set(y, []);
+    accountsByYear.get(y).push(acc);
+  }
+  const accountYears = [...accountsByYear.keys()].sort((a, b) => a - b);
+  const incFiling = filings.find((f) => f?.form === 'Incorporation');
+  const incDate = incFiling ? parseFilingDate(incFiling.filed) : null;
+
+  if (accountYears.length >= 2) {
+    const firstY = accountYears[0];
+    const secondY = accountYears[1];
+    const firstList = accountsByYear.get(firstY);
+    const secondList = accountsByYear.get(secondY);
+    const firstRev = toLakhs(firstList[firstList.length - 1].revenue, firstList[firstList.length - 1].unit);
+    const secondRev = toLakhs(secondList[secondList.length - 1].revenue, secondList[secondList.length - 1].unit);
+
+    if (firstRev > 0 && secondRev / firstRev > 5 && incDate) {
+      notes.push({
+        year: secondY,
+        title: `Revenue jump in ${secondList[0].financial_year || secondY} follows partial first year`,
+        detail: `${secondList[0].financial_year || secondY} (${secondRev} lakhs) follows a first year (${firstList[0].financial_year || firstY}: ${firstRev} lakhs) that started on ${formatReadableDate(incFiling.filed)}.`,
+      });
+    }
+  }
+
+  const annualReturnYears = filings
+    .filter((f) => f?.form === 'Annual return' && f?.financial_year)
+    .map((f) => f.financial_year);
+  if (annualReturnYears.length > 0 && annualReturnYears.length < accountYears.length) {
+    notes.push({
+      year: null,
+      title: 'Annual return coverage',
+      detail: `Annual returns appear only for ${annualReturnYears.join(', ')} in this data.`,
+    });
+  }
+
+  return notes;
 }

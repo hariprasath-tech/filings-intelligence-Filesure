@@ -52,10 +52,11 @@ export function buildBasicAnswer(question, story) {
       return `No data problems were found in the filings for ${companyName}.`;
     }
     const summaryList = issues
-      .slice(0, 4)
       .map((i) => `${i.year ? `${i.year}-${String(i.year + 1).slice(-2)}: ` : ''}${i.title}`)
       .join('; ');
-    return `${issues.length} data ${issues.length === 1 ? 'problem was' : 'problems were'} found: ${summaryList}.`;
+    const notesCount = Array.isArray(story?.notes) ? story.notes.length : 0;
+    const notesSuffix = notesCount > 0 ? ` Plus ${notesCount} informational ${notesCount === 1 ? 'note' : 'notes'}.` : '';
+    return `${issues.length} data ${issues.length === 1 ? 'problem was' : 'problems were'} found: ${summaryList}.${notesSuffix}`;
   }
 
   // Directors / board / loans / shares

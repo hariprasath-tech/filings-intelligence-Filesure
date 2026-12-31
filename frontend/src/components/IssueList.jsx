@@ -23,8 +23,9 @@ function inferWhyItMatters(title = '') {
   return 'This inconsistency can affect how the company’s financial history is read.';
 }
 
-export default function IssueList({ issues = [] }) {
+export default function IssueList({ issues = [], notes = [] }) {
   const list = Array.isArray(issues) ? issues : [];
+  const noteList = Array.isArray(notes) ? notes : [];
 
   return (
     <section aria-labelledby="problems-heading" className="border-t border-slate-200 pt-10">
@@ -105,6 +106,27 @@ export default function IssueList({ issues = [] }) {
             );
           })}
         </ul>
+      )}
+
+      {noteList.length > 0 && (
+        <div className="mt-8 max-w-[70ch] space-y-3">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-[#1B2838]">
+            Notes ({noteList.length})
+          </h3>
+          <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white px-4">
+            {noteList.map((note, idx) => (
+              <li key={`${note?.title ?? idx}-${idx}`} className="py-3.5 text-sm">
+                <p className="font-semibold text-[#1B2838]">
+                  <span className="mr-2 rounded border border-slate-300 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-[#1B2838]/80">
+                    Note
+                  </span>
+                  {note.title}
+                </p>
+                <p className="mt-1 text-[#1B2838]/80">{note.detail}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );

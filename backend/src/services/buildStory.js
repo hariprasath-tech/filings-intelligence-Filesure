@@ -1,5 +1,6 @@
 import {
   detectIssues,
+  detectNotes,
   formatReadableDate,
   parseFilingDate,
   resolveStartYear,
@@ -130,6 +131,7 @@ export function buildStory(payload) {
   }
 
   const issues = detectIssues(payload);
+  const notes = detectNotes(payload);
 
   // Mark years with an unusual drop as unreliable so they are shown but excluded from comparisons
   const unreliableYears = new Set(
@@ -223,6 +225,7 @@ export function buildStory(payload) {
     },
     years,
     issues,
+    notes,
     rawFilings,
   };
 }

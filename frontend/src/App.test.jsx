@@ -110,6 +110,16 @@ describe('api/client.js', () => {
     await expect(analyzeFile({ company: 'Test', filings: [] })).rejects.toThrow(
       /Could not reach the backend server/i
     );
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      headers: new Headers({ 'content-type': 'text/plain' }),
+      text: async () => '',
+    });
+    await expect(analyzeFile({ company: 'Test', filings: [] })).rejects.toThrow(
+      /Could not reach the backend server/i
+    );
   });
 });
 
@@ -223,12 +233,25 @@ describe('States & edge cases', () => {
     expect(screen.getByText('2024-25')).toBeInTheDocument();
   });
 
-  it('links problems to the year they affect', () => {
-    render(<IssueList issues={LIVE_STORY.issues} />);
+  it('links problems to the year they affect and renders contextual notes', () => {
+    render(
+      <IssueList
+        issues={LIVE_STORY.issues}
+        notes={[
+          {
+            year: 2017,
+            title: 'Revenue jump in 2017-18 follows partial first year',
+            detail: '2017-18 follows a first year that started on 11 Jul 2016.',
+          },
+        ]}
+      />
+    );
     expect(screen.getByRole('link', { name: /Jump to 2020-21/i })).toHaveAttribute(
       'href',
       '#year-2020'
     );
+    expect(screen.getByText(/Notes \(1\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Revenue jump in 2017-18 follows partial first year/i)).toBeInTheDocument();
   });
 
   it('validates empty, wrong, malformed, and >1MB files and pasted JSON in UploadBox', async () => {
@@ -284,7 +307,7 @@ describe('App integration', () => {
     expect(screen.getByText(/Take-home demo\. The company is made up\./i)).toBeInTheDocument();
     expect(screen.getByText('Illustration')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Directors & Loans/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Settings/i })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Settings/i })).not.toBeInTheDocument();
   });
 
   it('AskChat sends suggested question with payload, shows basic mode label, and offers Retry on failure', async () => {
@@ -357,5 +380,29 @@ describe('App integration', () => {
 
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('AskChat hides mic & speaker when unsupported and handles denied mic permission when supported', async () => {
+    delete window.SpeechRecognition;
+    delete window.webkitSpeechRecognition;
+
+    const { unmount } = render(<AskChat companyName="Test Co" />);
+    fireEvent.click(screen.getByRole('button', { name: /Ask about this company/i }));
+    expect(screen.queryByRole('button', { name: /Ask by voice/i })).not.toBeInTheDocument();
+    unmount();
+
+    // Mock SpeechRecognition throwing not-allowed
+    window.SpeechRecognition = class MockRecognition {
+      start() {
+        this.onerror?.({ error: 'not-allowed' });
+      }
+      stop() {}
+    };
+    render(<AskChat companyName="Test Co" />);
+    fireEvent.click(screen.getByRole('button', { name: /Ask about this company/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Ask by voice/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Microphone permission was denied/i);
+
+    delete window.SpeechRecognition;
   });
 });

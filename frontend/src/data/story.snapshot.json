@@ -6,7 +6,7 @@
   "summaryPoints": {
     "doing": "In 2024-25, Tarangini Packaging Private Limited reported 1124.6 lakhs in revenue and was profitable (102.3 lakhs profit).",
     "changed": "The prior year (2023-24) is marked unreliable, so no year-over-year comparison is made against it. Since 2016-17, reported revenue moved from 18.4 lakhs to 1124.6 lakhs.",
-    "watch": "9 data issues need attention: Mixed monetary units across filings; Revised accounts filed for 2021-22; Missing accounts for 2020-21."
+    "watch": "7 data issues need attention: Mixed monetary units across filings; Revised accounts filed for 2021-22; Missing accounts for 2020-21."
   },
   "years": [
     {
@@ -218,26 +218,26 @@
     {
       "year": 2019,
       "title": "Loan repayment dated before loan registration",
-      "detail": "S1190 (\"Loan repaid\" on 30 Jun 2019) is dated earlier than S1102 (\"Loan registered\" on 20 Jan 2020).",
-      "handling": "Kept both dates as filed without guessing a correction, and sorted the timeline by date."
-    },
-    {
-      "year": 2017,
-      "title": "Unusual revenue jump in 2017-18",
-      "detail": "S1042 reports 96.4 lakhs (96.4 lakhs) vs 18.4 lakhs in 2016-17.",
-      "handling": "Shown as reported without altering the figure, and excluded from comparing against the unreliable prior year."
+      "detail": "S1190 (\"Loan repaid\" on 30 Jun 2019) is dated earlier than S1102 (\"Loan registered\" on 20 Jan 2020). Because ID S1190 suggests a later filing than S1102, the date may be wrong.",
+      "handling": "Kept both dates as filed without correcting them, and sorted the timeline by date."
     },
     {
       "year": 2023,
       "title": "Unusual revenue drop in 2023-24",
-      "detail": "S1239 reports 8.91 lakhs (8.91 lakhs) vs 638 lakhs in 2022-23.",
+      "detail": "S1239 reports 8.91 lakhs (8.91 lakhs) vs 638 lakhs in 2022-23. As a side effect, 2024-25 (1124.6 lakhs) appears as a sharp jump when compared with this year.",
       "handling": "Shown as reported and marked unreliable, so it is left out of year-over-year comparisons."
+    }
+  ],
+  "notes": [
+    {
+      "year": 2017,
+      "title": "Revenue jump in 2017-18 follows partial first year",
+      "detail": "2017-18 (96.4 lakhs) follows a first year (2016-17: 18.4 lakhs) that started on 11 Jul 2016."
     },
     {
-      "year": 2024,
-      "title": "Unusual revenue jump in 2024-25",
-      "detail": "S1266 reports 1124.6 lakhs (1124.6 lakhs) vs 8.91 lakhs in 2023-24.",
-      "handling": "Shown as reported without altering the figure, and excluded from comparing against the unreliable prior year."
+      "year": null,
+      "title": "Annual return coverage",
+      "detail": "Annual returns appear only for 2016-17, 2017-18, 2022-23 in this data."
     }
   ],
   "rawFilings": [

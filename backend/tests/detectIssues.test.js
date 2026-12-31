@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildStory } from '../src/services/buildStory.js';
-import { detectIssues } from '../src/services/detectIssues.js';
+import { detectIssues, detectNotes } from '../src/services/detectIssues.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const filingsJson = JSON.parse(
@@ -11,18 +11,30 @@ const filingsJson = JSON.parse(
 );
 
 describe('detectIssues & buildStory on data/filings.json', () => {
-  it('detects all approved data problems in filings.json', () => {
+  it('detects all 7 approved data problems and 2 contextual notes in filings.json', () => {
     const issues = detectIssues(filingsJson);
+    const notes = detectNotes(filingsJson);
     const titles = issues.map((i) => i.title);
 
+    expect(issues).toHaveLength(7);
     expect(titles.some((t) => /Non-standard date format/i.test(t))).toBe(true);
     expect(titles.some((t) => /Duplicate filing ID \(S1081\)/i.test(t))).toBe(true);
     expect(titles.some((t) => /Mixed monetary units/i.test(t))).toBe(true);
     expect(titles.some((t) => /Revised accounts filed for 2021-22/i.test(t))).toBe(true);
     expect(titles.some((t) => /Missing accounts for 2020-21/i.test(t))).toBe(true);
-    expect(titles.some((t) => /Loan repayment dated before loan registration/i.test(t))).toBe(true);
-    expect(titles.some((t) => /Unusual revenue drop in 2023-24/i.test(t))).toBe(true);
-    expect(titles.some((t) => /Unusual revenue jump in 2024-25/i.test(t))).toBe(true);
+
+    const loanIssue = issues.find((i) => /Loan repayment dated before loan registration/i.test(i.title));
+    expect(loanIssue).toBeTruthy();
+    expect(loanIssue.detail).toMatch(/S1190.*may be wrong/i);
+
+    const drop2023 = issues.find((i) => /Unusual revenue drop in 2023-24/i.test(i.title));
+    expect(drop2023).toBeTruthy();
+    expect(drop2023.detail).toMatch(/side effect, 2024-25/i);
+    expect(titles.some((t) => /2024-25/i.test(t))).toBe(false);
+
+    expect(notes).toHaveLength(2);
+    expect(notes.some((n) => /2017-18/i.test(n.title) && /Jul 2016/i.test(n.detail))).toBe(true);
+    expect(notes.some((n) => /2016-17, 2017-18, 2022-23/i.test(n.detail))).toBe(true);
   });
 
   it('builds years sorted oldest first, uses revised 2021-22, and sets missing 2020 to null', () => {
