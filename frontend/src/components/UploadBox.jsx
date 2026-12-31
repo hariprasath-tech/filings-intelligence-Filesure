@@ -129,7 +129,7 @@ export default function UploadBox({
   return (
     <section
       aria-labelledby="try-filings-heading"
-      className="border-t border-slate-200 pt-10"
+      className="border-t border-slate-200 pt-10 print:hidden"
     >
       <div className="max-w-[70ch]">
         <h2

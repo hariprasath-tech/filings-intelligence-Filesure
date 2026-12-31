@@ -11,8 +11,10 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 }
 
 import { analyzeFile, getStory } from './api/client';
+import CompareYears from './components/CompareYears';
 import FinancialChart from './components/FinancialChart';
 import IssueList from './components/IssueList';
+import OverviewCards from './components/OverviewCards';
 import Timeline from './components/Timeline';
 import UploadBox from './components/UploadBox';
 import App from './App';
@@ -152,6 +154,70 @@ describe('States & edge cases', () => {
     expect(screen.getByText(/Primary accounts filing:/i)).toBeInTheDocument();
   });
 
+  it('shows latest reliable year on every OverviewCard and never compares against unreliable 2023-24', () => {
+    render(
+      <OverviewCards
+        years={[
+          {
+            year: 2023,
+            financialYear: '2023-24',
+            revenue: 8.91,
+            profit: 0.77,
+            unit: 'lakhs',
+            unreliable: true,
+          },
+          {
+            year: 2024,
+            financialYear: '2024-25',
+            revenue: 1124.6,
+            profit: 102.3,
+            unit: 'lakhs',
+            unreliable: false,
+            source: { id: 'S1266', label: 'Accounts filed 30 Oct 2025' },
+          },
+        ]}
+        issues={LIVE_STORY.issues}
+      />
+    );
+
+    expect(screen.getByText(/Latest reliable revenue · 2024-25/i)).toBeInTheDocument();
+    expect(screen.getByText(/Latest reliable profit · 2024-25/i)).toBeInTheDocument();
+    expect(screen.getByText(/Data problems · Through 2024-25/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Not compared with 2023-24 \(unreliable\)/i)).toHaveLength(2);
+    expect(screen.getByText(/Company health: Profitable in 2024-25/i)).toBeInTheDocument();
+    expect(screen.getByText(/Source year: 2024-25/i)).toBeInTheDocument();
+  });
+
+  it('refuses to calculate change using missing (2020-21) or unreliable (2023-24) years in CompareYears', () => {
+    render(
+      <CompareYears
+        years={[
+          { year: 2016, financialYear: '2016-17', revenue: 18.4, profit: -3.1, unit: 'lakhs', unreliable: false },
+          { year: 2020, financialYear: '2020-21', revenue: null, profit: null, unit: 'lakhs', unreliable: false },
+          { year: 2023, financialYear: '2023-24', revenue: 8.91, profit: 0.77, unit: 'lakhs', unreliable: true },
+          { year: 2024, financialYear: '2024-25', revenue: 1124.6, profit: 102.3, unit: 'lakhs', unreliable: false },
+        ]}
+      />
+    );
+
+    const toSelect = screen.getByLabelText(/To year/i);
+    fireEvent.change(toSelect, { target: { value: '2023' } });
+    expect(screen.getByText(/Revenue change not calculated because 2023-24 is marked unreliable/i)).toBeInTheDocument();
+
+    fireEvent.change(toSelect, { target: { value: '2020' } });
+    expect(screen.getByText(/Revenue change not calculated because 2020-21 has no accounts figure/i)).toBeInTheDocument();
+  });
+
+  it('shows clear message when Timeline search has no results', () => {
+    render(<Timeline years={LIVE_STORY.years} />);
+    fireEvent.change(screen.getByLabelText(/Search timeline/i), {
+      target: { value: 'zzznonexistent' },
+    });
+    expect(screen.getByText(/No timeline entries match your search or filter/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Clear search and filters/i }));
+    expect(screen.getByText('2024-25')).toBeInTheDocument();
+  });
+
   it('links problems to the year they affect', () => {
     render(<IssueList issues={LIVE_STORY.issues} />);
     expect(screen.getByRole('link', { name: /Jump to 2020-21/i })).toHaveAttribute(
@@ -204,5 +270,11 @@ describe('App integration', () => {
     expect(screen.getByText(/Saved copy/i)).toBeInTheDocument();
     expect(screen.getByText(/CIN:/i)).toBeInTheDocument();
     expect(screen.getByText(/Status:/i)).toBeInTheDocument();
+
+    const sidebar = screen.getByRole('navigation', { name: /Dashboard sections/i });
+    expect(sidebar).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Collapse sidebar/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Directors & Loans/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Settings/i })).toBeInTheDocument();
   });
 });
