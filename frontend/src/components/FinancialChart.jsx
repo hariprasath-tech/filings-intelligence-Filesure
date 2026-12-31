@@ -2,6 +2,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   ReferenceLine,
   ResponsiveContainer,
@@ -10,29 +11,41 @@ import {
   YAxis,
 } from 'recharts';
 
-function formatINR(value) {
-  if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+function formatIndianAmount(valueInLakhs, unit = 'lakhs') {
+  if (
+    valueInLakhs === null ||
+    valueInLakhs === undefined ||
+    !Number.isFinite(Number(valueInLakhs))
+  ) {
     return 'Not available';
   }
 
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
+  const num = Number(valueInLakhs);
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+
+  if (unit === 'lakhs' && abs >= 100) {
+    const crores = abs / 100;
+    const formatted = new Intl.NumberFormat('en-IN', {
+      maximumFractionDigits: 2,
+    }).format(crores);
+    return `${sign}₹${formatted} crore`;
+  }
+
+  const formatted = new Intl.NumberFormat('en-IN', {
     maximumFractionDigits: 2,
-  }).format(Number(value));
+  }).format(abs);
+  return `${sign}₹${formatted} ${unit === 'lakhs' ? 'lakh' : unit}`;
 }
 
-function formatCompactINR(value) {
+function formatAxisTick(value) {
   if (value === null || value === undefined || !Number.isFinite(Number(value))) {
     return '';
   }
-
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(Number(value));
+  const num = Number(value);
+  return `₹${new Intl.NumberFormat('en-IN', {
+    maximumFractionDigits: 0,
+  }).format(num)}L`;
 }
 
 function toChartNumber(value) {
@@ -49,36 +62,33 @@ function CustomTooltip({ active, payload, label }) {
   }
 
   const row = payload[0]?.payload;
+  const isLoss = row?.profit !== null && row?.profit < 0;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-lg sm:text-sm">
-      <p className="font-semibold text-slate-900">Year {label}</p>
-      <div className="mt-1.5 space-y-1">
-        <div className="flex items-center justify-between gap-4">
-          <span className="flex items-center gap-1.5 text-slate-600">
-            <span className="h-2.5 w-2.5 rounded-sm bg-indigo-600" />
-            Revenue
+    <div className="border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#1B2838] shadow-sm">
+      <p className="font-semibold">
+        {row?.financialYear || label}
+        {row?.unreliable ? ' (Unreliable)' : ''}
+      </p>
+      <div className="mt-1.5 space-y-1 tabular-nums">
+        <p>
+          Revenue:{' '}
+          <span className="font-semibold">
+            {formatIndianAmount(row?.revenue, row?.unit)}
           </span>
-          <span className="font-medium text-slate-900">
-            {formatINR(row?.revenue)}
+        </p>
+        <p>
+          {isLoss ? 'Loss' : 'Profit'}:{' '}
+          <span className="font-semibold">
+            {formatIndianAmount(row?.profit, row?.unit)}
           </span>
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <span className="flex items-center gap-1.5 text-slate-600">
-            <span className="h-2.5 w-2.5 rounded-sm bg-slate-700" />
-            Profit
-          </span>
-          <span
-            className={`font-medium ${
-              row?.profit !== null && row?.profit < 0
-                ? 'text-amber-700'
-                : 'text-slate-900'
-            }`}
-          >
-            {formatINR(row?.profit)}
-          </span>
-        </div>
+        </p>
       </div>
+      {row?.source?.label && (
+        <p className="mt-1.5 border-t border-slate-200 pt-1 text-[11px] text-[#1B2838]/70">
+          {row.source.label}
+        </p>
+      )}
     </div>
   );
 }
@@ -88,88 +98,161 @@ export default function FinancialChart({ years = [] }) {
     .filter((item) => item && item.year !== null && item.year !== undefined)
     .sort((a, b) => Number(a.year) - Number(b.year))
     .map((item) => ({
-      year: String(item.year),
+      year: item.year,
+      financialYear: item.financialYear || String(item.year),
       revenue: toChartNumber(item.revenue),
       profit: toChartNumber(item.profit),
+      unit: item.unit || 'lakhs',
+      originalRevenue: item.originalRevenue,
+      originalProfit: item.originalProfit,
+      originalUnit: item.originalUnit,
+      unreliable: Boolean(item.unreliable),
+      source: item.source || null,
     }));
 
-  const hasMissingValues = data.some(
-    (d) => d.revenue === null || d.profit === null
-  );
-
   return (
-    <section aria-labelledby="financial-chart-heading" className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+    <section aria-labelledby="financials-heading" className="border-t border-slate-200 pt-10">
+      <div className="max-w-[70ch]">
         <h2
-          id="financial-chart-heading"
-          className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl"
+          id="financials-heading"
+          className="text-xl font-bold tracking-tight text-[#1B2838] sm:text-2xl"
         >
-          Revenue &amp; Profit by Year
+          Revenue and profit by year
         </h2>
-        {hasMissingValues && (
-          <span className="text-xs text-slate-500">
-            Gaps indicate undisclosed figures
-          </span>
-        )}
+        <p className="mt-1 text-sm text-[#1B2838]/75">
+          All chart bars are converted to ₹ lakh for one consistent scale. Losses
+          appear below zero, and missing years are left blank (never 0).
+        </p>
       </div>
 
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6">
-        {data.length === 0 ? (
-          <p className="py-10 text-center text-sm text-slate-500">
-            No yearly financial figures available to chart.
-          </p>
-        ) : (
-          <div className="h-72 w-full sm:h-80">
+      {data.length === 0 ? (
+        <p className="mt-6 text-sm text-[#1B2838]/75">
+          No yearly financial figures are available.
+        </p>
+      ) : (
+        <div className="mt-6 space-y-8">
+          <div className="h-72 w-full border border-slate-200 bg-white p-3 sm:h-80 sm:p-5">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={data}
-                margin={{ top: 12, right: 8, left: 0, bottom: 4 }}
+                margin={{ top: 12, right: 12, left: 0, bottom: 4 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
                   vertical={false}
-                  stroke="#e2e8f0"
+                  stroke="#E2E8F0"
                 />
                 <XAxis
-                  dataKey="year"
+                  dataKey="financialYear"
                   tickLine={false}
-                  axisLine={{ stroke: '#cbd5e1' }}
-                  tick={{ fontSize: 12, fill: '#475569' }}
+                  axisLine={{ stroke: '#CBD5E1' }}
+                  tick={{ fontSize: 11, fill: '#1B2838' }}
                 />
                 <YAxis
                   width={56}
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  tickFormatter={formatCompactINR}
+                  tick={{ fontSize: 11, fill: '#1B2838' }}
+                  tickFormatter={formatAxisTick}
                 />
-                <ReferenceLine y={0} stroke="#64748b" strokeWidth={1.25} />
+                <ReferenceLine y={0} stroke="#1B2838" strokeWidth={1.25} />
                 <Tooltip
                   content={<CustomTooltip />}
-                  cursor={{ fill: 'rgba(99, 102, 241, 0.06)' }}
+                  cursor={{ fill: 'rgba(91, 42, 102, 0.06)' }}
                 />
-                <Legend
-                  wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
-                />
+                <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
                 <Bar
                   dataKey="revenue"
-                  name="Revenue"
-                  fill="#4f46e5"
-                  radius={[4, 4, 0, 0]}
+                  name="Revenue (₹ lakh)"
+                  fill="#A862B8"
+                  isAnimationActive={false}
                   maxBarSize={36}
-                />
+                >
+                  {data.map((entry) => (
+                    <Cell
+                      key={`rev-${entry.year}`}
+                      fill={entry.unreliable ? '#8A4B08' : '#A862B8'}
+                    />
+                  ))}
+                </Bar>
                 <Bar
                   dataKey="profit"
-                  name="Profit"
-                  fill="#334155"
-                  radius={[4, 4, 0, 0]}
+                  name="Profit / Loss (₹ lakh)"
+                  fill="#1B2838"
+                  isAnimationActive={false}
                   maxBarSize={36}
-                />
+                >
+                  {data.map((entry) => (
+                    <Cell
+                      key={`prof-${entry.year}`}
+                      fill={
+                        entry.unreliable
+                          ? '#8A4B08'
+                          : entry.profit !== null && entry.profit < 0
+                            ? '#5B2A66'
+                            : '#1B2838'
+                      }
+                    />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
-        )}
-      </div>
+
+          {/* Matching annual-report table */}
+          <div className="overflow-x-auto border-y border-slate-200">
+            <table className="w-full min-w-[540px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-[#1B2838]/75">
+                  <th className="py-3 pr-4">Financial year</th>
+                  <th className="py-3 pr-4">Revenue</th>
+                  <th className="py-3 pr-4">Profit / Loss</th>
+                  <th className="py-3 pr-4">Note</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 tabular-nums">
+                {data.map((row) => {
+                  const isLoss = row.profit !== null && row.profit < 0;
+                  return (
+                    <tr key={row.year}>
+                      <td className="py-3 pr-4 font-semibold text-[#1B2838]">
+                        {row.financialYear}
+                      </td>
+                      <td className="py-3 pr-4 text-[#1B2838]">
+                        {formatIndianAmount(row.revenue, row.unit)}
+                      </td>
+                      <td className="py-3 pr-4 text-[#1B2838]">
+                        {row.profit === null ? (
+                          'Not available'
+                        ) : (
+                          <span>
+                            {formatIndianAmount(row.profit, row.unit)}
+                            {isLoss ? ' (Loss)' : ''}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4 text-xs text-[#1B2838]/75">
+                        {row.unreliable ? (
+                          <span className="font-semibold text-[#8A4B08]">
+                            Unreliable figure
+                          </span>
+                        ) : row.revenue === null ? (
+                          'No accounts filed'
+                        ) : row.originalUnit &&
+                          row.originalUnit.toLowerCase() !== 'lakhs' ? (
+                          `Original: ${row.originalRevenue} ${row.originalUnit}`
+                        ) : (
+                          row.source?.label || 'Verified'
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

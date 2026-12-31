@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
@@ -9,200 +9,200 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
     disconnect() {}
   };
 }
-import { analyzeFile, getStory, SAMPLE_STORY } from './api/client';
-import SummaryCards from './components/SummaryCards';
+
+import { analyzeFile, getStory } from './api/client';
+import FinancialChart from './components/FinancialChart';
+import IssueList from './components/IssueList';
 import Timeline from './components/Timeline';
 import UploadBox from './components/UploadBox';
 import App from './App';
 
-describe('api/client.js (with VITE_USE_MOCK=false)', () => {
+const LIVE_STORY = {
+  company: { name: 'Tarangini Packaging Private Limited' },
+  summary:
+    'In 2024-25, Tarangini Packaging Private Limited reported 1124.6 lakhs in revenue and was profitable (102.3 lakhs profit).',
+  years: [
+    {
+      year: 2016,
+      financialYear: '2016-17',
+      revenue: 18.4,
+      profit: -3.1,
+      unit: 'lakhs',
+      originalRevenue: 1840000,
+      originalProfit: -310000,
+      originalUnit: 'rupees',
+      unreliable: false,
+      source: { id: 'S1014', label: 'Accounts filed 28 Oct 2017' },
+      events: ['Company started with Meera Joshi and Arvind Rao — filed 11 Jul 2016.'],
+    },
+    {
+      year: 2020,
+      financialYear: '2020-21',
+      revenue: null,
+      profit: null,
+      unit: 'lakhs',
+      unreliable: false,
+      source: null,
+      events: ['Farah Khan joined the board — filed 2 Dec 2020.'],
+    },
+    {
+      year: 2024,
+      financialYear: '2024-25',
+      revenue: 1124.6,
+      profit: 102.3,
+      unit: 'lakhs',
+      unreliable: false,
+      source: { id: 'S1266', label: 'Accounts filed 30 Oct 2025' },
+      events: ['Accounts filed 30 Oct 2025: revenue 1124.6 lakhs, profit 102.3 lakhs.'],
+    },
+  ],
+  issues: [
+    {
+      year: 2020,
+      title: 'Missing accounts for 2020-21',
+      detail: 'No Accounts filing was found for financial year 2020-21.',
+      handling: 'Shown as "Not available" with a gap on the chart rather than 0.',
+    },
+  ],
+};
+
+describe('api/client.js', () => {
   afterEach(() => {
-    vi.unstubAllEnvs();
     vi.restoreAllMocks();
-    vi.resetModules();
   });
 
-  it('fetches relative /api/story when VITE_USE_MOCK is false', async () => {
-    vi.stubEnv('VITE_USE_MOCK', 'false');
-    vi.resetModules();
-    const { getStory: liveGetStory, USE_MOCK: liveUseMock } = await import('./api/client');
-
-    expect(liveUseMock).toBe(false);
+  it('fetches GET /api/story when API succeeds', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
       headers: new Headers({ 'content-type': 'application/json' }),
-      json: async () => SAMPLE_STORY,
+      json: async () => LIVE_STORY,
     });
 
-    const story = await liveGetStory();
+    const story = await getStory();
     expect(fetchSpy).toHaveBeenCalledWith(
       '/api/story',
       expect.objectContaining({ method: 'GET' })
     );
-    expect(story.company.name).toContain('Northstar Components Ltd.');
-    expect(story.years.find((y) => y.year === 2022)?.profit).toBeNull();
+    expect(story.isSnapshot).toBe(false);
+    expect(story.company.cin).toBe('Not available');
   });
 
-  it('never silently falls back to sample data when API fails', async () => {
-    vi.stubEnv('VITE_USE_MOCK', 'false');
-    vi.resetModules();
-    const { getStory: liveGetStory } = await import('./api/client');
+  it('falls back to story.snapshot.json with isSnapshot=true when GET fails', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network down'));
+    const story = await getStory();
+    expect(story.isSnapshot).toBe(true);
+    expect(story.company.name).toBe('Tarangini Packaging Private Limited');
+  });
+
+  it('gives clear errors for empty, invalid JSON, wrong shape, and API down in analyzeFile()', async () => {
+    await expect(analyzeFile('')).rejects.toThrow(/No JSON provided/i);
+    await expect(analyzeFile('   ')).rejects.toThrow(/input is empty/i);
+    await expect(analyzeFile('{bad')).rejects.toThrow(/Invalid JSON syntax/i);
+    await expect(analyzeFile([])).rejects.toThrow(/Wrong JSON shape/i);
 
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('ECONNREFUSED'));
-    await expect(liveGetStory()).rejects.toThrow(/Unable to reach the server/i);
-  });
-
-  it('rejects empty input in analyzeFile()', async () => {
-    await expect(analyzeFile('')).rejects.toThrow(/No file data provided/i);
-    await expect(analyzeFile(null)).rejects.toThrow(/No file data provided/i);
-  });
-
-  it('rejects wrong / malformed JSON in analyzeFile()', async () => {
-    await expect(analyzeFile('{bad json')).rejects.toThrow(/Invalid JSON file/i);
-    await expect(analyzeFile([1, 2, 3])).rejects.toThrow(/root JSON value must be an object/i);
-  });
-
-  it('posts very long valid JSON input to relative /api/analyze', async () => {
-    vi.stubEnv('VITE_USE_MOCK', 'false');
-    vi.resetModules();
-    const { analyzeFile: liveAnalyzeFile } = await import('./api/client');
-
-    const longYears = Array.from({ length: 12 }, (_, i) => ({
-      year: 2012 + i,
-      revenue: 100 + i * 10,
-      profit: i % 3 === 0 ? null : 10 + i,
-      events: Array.from({ length: 8 }, (__, j) => `Milestone ${j + 1} in ${2012 + i}`),
-    }));
-    const payload = {
-      company: { name: 'Long History Corp' },
-      summary: 'Twelve years of steady filings.',
-      years: longYears,
-      issues: [],
-    };
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      status: 200,
-      headers: new Headers({ 'content-type': 'application/json' }),
-      json: async () => payload,
-    });
-
-    const result = await liveAnalyzeFile(payload);
-    expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/analyze',
-      expect.objectContaining({ method: 'POST' })
+    await expect(analyzeFile({ company: 'Test', filings: [] })).rejects.toThrow(
+      /Could not reach the backend server/i
     );
-    expect(result.years).toHaveLength(12);
-    expect(result.years[0].profit).toBeNull();
   });
 });
 
-describe('SummaryCards & Timeline', () => {
-  it('renders "Not available" for null profit instead of 0', () => {
+describe('States & edge cases', () => {
+  it('handles only one year, very long names, and very large/negative amounts', () => {
+    const longName = 'A'.repeat(120) + ' Private Limited';
     render(
-      <SummaryCards
-        years={[
-          { year: 2022, revenue: 500000, profit: 100000, events: [] },
-          { year: 2023, revenue: 600000, profit: null, events: [] },
-        ]}
-        issues={[]}
-      />
+      <div>
+        <h1>{longName}</h1>
+        <FinancialChart
+          years={[
+            {
+              year: 2024,
+              financialYear: '2024-25',
+              revenue: 999999.5,
+              profit: -45000.25,
+              unit: 'lakhs',
+            },
+          ]}
+        />
+      </div>
     );
-    expect(screen.getByText('Not available')).toBeInTheDocument();
+    expect(screen.getByText(longName)).toBeInTheDocument();
+    expect(screen.getByText(/₹10,000 crore/i)).toBeInTheDocument();
+    expect(screen.getByText(/-₹450 crore \(Loss\)/i)).toBeInTheDocument();
   });
 
-  it('collapses long year and event lists with "Show more"', () => {
-    const manyYears = Array.from({ length: 6 }, (_, i) => ({
-      year: 2018 + i,
-      revenue: 100,
-      profit: 20,
-      events: ['Event 1', 'Event 2', 'Event 3', 'Event 4', 'Event 5'],
+  it('handles 30+ years in Timeline newest first and expands source filings', () => {
+    const thirtyTwoYears = Array.from({ length: 32 }, (_, idx) => ({
+      year: 1994 + idx,
+      financialYear: `${1994 + idx}-${String(1995 + idx).slice(-2)}`,
+      revenue: 10 + idx,
+      profit: 2 + idx,
+      source: { id: `S${idx}`, label: `Accounts filed 14 Mar ${1995 + idx}` },
+      events: [`Accounts filed 14 Mar ${1995 + idx}`],
     }));
-    render(<Timeline years={manyYears} />);
-    expect(screen.getAllByText(/Show more/i).length).toBeGreaterThan(0);
-    expect(screen.queryByText('2023')).not.toBeInTheDocument();
+
+    render(<Timeline years={thirtyTwoYears} />);
+    const headings = screen.getAllByRole('heading', { level: 3 });
+    expect(headings[0]).toHaveTextContent('2025-26');
+    expect(screen.getByRole('button', { name: /Show all 32 years/i })).toBeInTheDocument();
+
+    const expandBtn = screen.getAllByRole('button', { name: /Show source filings/i })[0];
+    fireEvent.click(expandBtn);
+    expect(screen.getByText(/Primary accounts filing:/i)).toBeInTheDocument();
   });
-});
 
-describe('UploadBox validation', () => {
-  function makeFile(content, name = 'test.json', type = 'application/json') {
-    const file = new File([content], name, { type });
-    file.text = async () => (typeof content === 'string' ? content : '');
-    return file;
-  }
+  it('links problems to the year they affect', () => {
+    render(<IssueList issues={LIVE_STORY.issues} />);
+    expect(screen.getByRole('link', { name: /Jump to 2020-21/i })).toHaveAttribute(
+      'href',
+      '#year-2020'
+    );
+  });
 
-  it('shows clear error for empty file', async () => {
+  it('validates empty, wrong, malformed, and >1MB files and pasted JSON in UploadBox', async () => {
     render(<UploadBox onAnalyze={vi.fn()} />);
-    const input = screen.getByLabelText(/Choose JSON file/i);
-    const emptyFile = makeFile('', 'empty.json');
-    Object.defineProperty(emptyFile, 'size', { value: 0 });
-    fireEvent.change(input, { target: { files: [emptyFile] } });
+
+    // Empty paste
+    fireEvent.click(screen.getByRole('button', { name: /Analyze pasted JSON/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/empty/i);
-  });
 
-  it('shows clear error for wrong file type and malformed JSON', async () => {
-    render(<UploadBox onAnalyze={vi.fn()} />);
-    const input = screen.getByLabelText(/Choose JSON file/i);
+    // Invalid pasted JSON
+    fireEvent.change(screen.getByLabelText(/Or paste filings JSON/i), {
+      target: { value: '{not json' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Analyze pasted JSON/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Invalid JSON syntax/i);
 
-    const wrongType = makeFile('hello', 'notes.txt', 'text/plain');
+    // Wrong file type & oversized file
+    const input = screen.getByLabelText(/Upload JSON file/i);
+    const wrongType = new File(['hi'], 'notes.txt', { type: 'text/plain' });
     fireEvent.change(input, { target: { files: [wrongType] } });
     expect(await screen.findByRole('alert')).toHaveTextContent(/Wrong file type/i);
 
-    const badJson = makeFile('{not-json', 'broken.json');
-    fireEvent.change(input, { target: { files: [badJson] } });
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Invalid JSON file/i);
-  });
-
-  it('shows clear error for very large file (> 1 MB)', async () => {
-    render(<UploadBox onAnalyze={vi.fn()} />);
-    const input = screen.getByLabelText(/Choose JSON file/i);
-    const bigFile = makeFile('{}', 'big.json');
+    const bigFile = new File(['{}'], 'big.json', { type: 'application/json' });
     Object.defineProperty(bigFile, 'size', { value: 1024 * 1024 + 512 });
     fireEvent.change(input, { target: { files: [bigFile] } });
     expect(await screen.findByRole('alert')).toHaveTextContent(/too large/i);
   });
 });
 
-describe('App routing', () => {
-  beforeEach(() => {
-    window.history.pushState({}, '', '/');
-  });
-
+describe('App integration', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('keeps "/" public, shows "Server is waking up" while loading, and renders story page', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      status: 200,
-      headers: new Headers({ 'content-type': 'application/json' }),
-      json: async () => SAMPLE_STORY,
-    });
+  it('shows "Saved copy" badge when live API fails and falls back to snapshot', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('API down'));
     render(<App />);
-    expect(screen.getByText(/Server is waking up/i)).toBeInTheDocument();
+    expect(screen.getByText(/Loading company story/i)).toBeInTheDocument();
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: /Northstar Components Ltd\./i })
+        screen.getByRole('heading', { name: /Tarangini Packaging Private Limited/i })
       ).toBeInTheDocument();
     });
-  });
-
-  it('shows Retry button when API is down', async () => {
-    vi.stubEnv('VITE_USE_MOCK', 'false');
-    vi.resetModules();
-    const { default: LiveApp } = await import('./App');
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network down'));
-    render(<LiveApp />);
-    expect(
-      await screen.findByRole('button', { name: /Retry/i })
-    ).toBeInTheDocument();
-  });
-
-  it('renders LoginPage with "Demo only" at "/login"', () => {
-    window.history.pushState({}, '', '/login');
-    render(<App />);
-    expect(screen.getByText('Demo only')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Continue without signing in/i })).toHaveAttribute('href', '/');
+    expect(screen.getByText(/Saved copy/i)).toBeInTheDocument();
+    expect(screen.getByText(/CIN:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Status:/i)).toBeInTheDocument();
   });
 });

@@ -1,12 +1,4 @@
-/**
- * API client for "A company's story".
- *
- * Toggle USE_MOCK to switch between clearly labelled local sample data
- * and the backend HTTP API.
- */
-
-export const USE_MOCK =
-  typeof import.meta !== 'undefined' && import.meta.env?.VITE_USE_MOCK === 'true';
+import storySnapshot from '../data/story.snapshot.json';
 
 const API_BASE_URL = (
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) ||
@@ -15,63 +7,9 @@ const API_BASE_URL = (
   .trim()
   .replace(/\/+$/, '');
 
-const REQUEST_TIMEOUT_MS = 65000;
+const STORY_TIMEOUT_MS = 4000;
+const ANALYZE_TIMEOUT_MS = 30000;
 
-/**
- * Clearly labelled sample data used when USE_MOCK is true.
- * Missing numeric values are explicitly represented as null.
- */
-export const SAMPLE_STORY = {
-  company: {
-    name: 'Northstar Components Ltd. (Sample Data)',
-  },
-  summary:
-    'Sample dataset: Northstar Components Ltd. grew steadily from 2020 to 2023, navigated a 2021 supply-chain disruption, and recorded an incomplete profit disclosure in 2022.',
-  years: [
-    {
-      year: 2020,
-      revenue: 42.5,
-      profit: 5.1,
-      events: ['Expanded automated assembly line', 'Signed 3-year OEM supply contract'],
-    },
-    {
-      year: 2021,
-      revenue: 48.0,
-      profit: 3.4,
-      events: ['Semiconductor shortage delayed Q3 shipments'],
-    },
-    {
-      year: 2022,
-      revenue: 56.2,
-      profit: null,
-      events: ['Opened second distribution hub', 'Profit figure not disclosed in filing'],
-    },
-    {
-      year: 2023,
-      revenue: 64.8,
-      profit: 7.9,
-      events: ['Renegotiated supplier terms', 'Launched energy-efficient product line'],
-    },
-  ],
-  issues: [
-    {
-      year: 2021,
-      title: 'Component supply bottleneck',
-      detail: 'Lead times for microcontroller units doubled, compressing gross margins.',
-      handling: 'Dual-sourced critical parts and increased safety stock by 30%.',
-    },
-    {
-      year: 2022,
-      title: 'Missing profit figure in annual filing',
-      detail: 'Net profit was omitted from the restated summary table (represented as null).',
-      handling: 'Flagged for auditor follow-up and excluded from margin trend calculations.',
-    },
-  ],
-};
-
-/**
- * Converts missing or non-numeric values to null.
- */
 function toNullableNumber(value) {
   if (value === null || value === undefined || value === '') {
     return null;
@@ -80,11 +18,7 @@ function toNullableNumber(value) {
   return Number.isFinite(num) ? num : null;
 }
 
-/**
- * Normalizes any story payload into the canonical shape:
- * { company: { name }, summary, years: [{ year, revenue, profit, events }], issues: [{ year, title, detail, handling }] }
- */
-function normalizeStory(data) {
+function normalizeStory(data, { isSnapshot = false } = {}) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw new Error('Invalid story data: expected a JSON object.');
   }
@@ -92,16 +26,46 @@ function normalizeStory(data) {
   const companyName =
     typeof data.company?.name === 'string' && data.company.name.trim()
       ? data.company.name.trim()
-      : 'Unknown Company';
+      : typeof data.company === 'string' && data.company.trim()
+        ? data.company.trim()
+        : 'Unknown Company';
 
-  const summary =
-    typeof data.summary === 'string' ? data.summary : '';
+  const cin =
+    typeof data.company?.cin === 'string' && data.company.cin.trim()
+      ? data.company.cin.trim()
+      : 'Not available';
+
+  const status =
+    typeof data.company?.status === 'string' && data.company.status.trim()
+      ? data.company.status.trim()
+      : 'Not available';
+
+  const summary = typeof data.summary === 'string' ? data.summary : '';
 
   const years = Array.isArray(data.years)
     ? data.years.map((item) => ({
         year: toNullableNumber(item?.year),
+        financialYear:
+          typeof item?.financialYear === 'string'
+            ? item.financialYear
+            : item?.year !== null && item?.year !== undefined
+              ? String(item.year)
+              : '',
         revenue: toNullableNumber(item?.revenue),
         profit: toNullableNumber(item?.profit),
+        unit: typeof item?.unit === 'string' ? item.unit : 'lakhs',
+        originalRevenue: toNullableNumber(item?.originalRevenue),
+        originalProfit: toNullableNumber(item?.originalProfit),
+        originalUnit:
+          typeof item?.originalUnit === 'string' ? item.originalUnit : null,
+        unreliable: Boolean(item?.unreliable),
+        source:
+          item?.source && typeof item.source === 'object'
+            ? {
+                id: item.source.id ? String(item.source.id) : null,
+                label: String(item.source.label || ''),
+              }
+            : null,
         events: Array.isArray(item?.events)
           ? item.events.map((ev) => String(ev))
           : [],
@@ -114,24 +78,26 @@ function normalizeStory(data) {
         title: typeof issue?.title === 'string' ? issue.title : 'Untitled Issue',
         detail: typeof issue?.detail === 'string' ? issue.detail : '',
         handling: typeof issue?.handling === 'string' ? issue.handling : '',
+        originalValue:
+          typeof issue?.originalValue === 'string' ? issue.originalValue : null,
+        usedValue:
+          typeof issue?.usedValue === 'string' ? issue.usedValue : null,
       }))
     : [];
 
   return {
-    company: { name: companyName },
+    isSnapshot,
+    company: { name: companyName, cin, status },
     summary,
     years,
     issues,
   };
 }
 
-/**
- * Performs a JSON HTTP request and throws clear, user-facing error messages.
- */
-async function requestJson(path, options = {}) {
+async function requestJson(path, options = {}, timeoutMs = ANALYZE_TIMEOUT_MS) {
   const url = `${API_BASE_URL}${path}`;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   let response;
 
   try {
@@ -146,11 +112,11 @@ async function requestJson(path, options = {}) {
   } catch (err) {
     if (err?.name === 'AbortError') {
       throw new Error(
-        `Request timed out (${url}). The server may still be waking up — please retry.`
+        'The server took too long to respond. Please try again in a moment.'
       );
     }
     throw new Error(
-      `Unable to reach the server (${url}). Please check your connection or backend status.`
+      'Could not reach the backend server. Check that the API is running and try again.'
     );
   } finally {
     clearTimeout(timeoutId);
@@ -164,89 +130,83 @@ async function requestJson(path, options = {}) {
       payload = await response.json();
     } catch {
       throw new Error(
-        `Server returned malformed JSON (HTTP ${response.status}).`
+        `The server returned unreadable JSON (HTTP ${response.status}).`
       );
     }
   } else {
     const text = await response.text();
     if (!response.ok) {
       throw new Error(
-        text?.trim() || `Request failed with HTTP ${response.status} ${response.statusText}.`
+        text?.trim() ||
+          `Server request failed (HTTP ${response.status}). Please try again.`
       );
     }
     try {
       payload = text ? JSON.parse(text) : null;
     } catch {
-      throw new Error(`Expected JSON from server, but received non-JSON response.`);
+      throw new Error('Expected JSON from the server, but received plain text.');
     }
   }
 
   if (!response.ok) {
     const serverMessage =
-      payload?.error || payload?.message || `HTTP ${response.status} ${response.statusText}`;
-    throw new Error(`Request failed: ${serverMessage}`);
+      payload?.error ||
+      payload?.message ||
+      `Server returned HTTP ${response.status}.`;
+    throw new Error(serverMessage);
   }
 
   return payload;
 }
 
 /**
- * Fetches the company's story.
- * Returns normalized data matching:
- * { company: { name }, summary, years: [{ year, revenue, profit, events }], issues: [{ year, title, detail, handling }] }
+ * Fetches the sample company story from GET {VITE_API_URL}/api/story.
+ * If the request fails or takes over 4 seconds, returns src/data/story.snapshot.json
+ * marked with isSnapshot: true ("saved copy").
  */
 export async function getStory() {
-  if (USE_MOCK) {
-    return normalizeStory(structuredClone(SAMPLE_STORY));
+  try {
+    const data = await requestJson(
+      '/api/story',
+      { method: 'GET' },
+      STORY_TIMEOUT_MS
+    );
+    return normalizeStory(data, { isSnapshot: false });
+  } catch {
+    return normalizeStory(storySnapshot, { isSnapshot: true });
   }
-
-  const data = await requestJson('/api/story', { method: 'GET' });
-  return normalizeStory(data);
 }
 
 /**
- * Analyzes an uploaded filing JSON object (or JSON string) and returns the company story.
- * @param {object|string} json - Parsed JSON object or raw JSON string to analyze.
+ * Sends uploaded/pasted JSON to POST {VITE_API_URL}/api/analyze.
  */
 export async function analyzeFile(json) {
   if (json === null || json === undefined || json === '') {
-    throw new Error('No file data provided. Please select a valid JSON file.');
+    throw new Error(
+      'No JSON provided. Upload a .json file or paste a filings JSON object.'
+    );
   }
 
   let parsed = json;
   if (typeof json === 'string') {
+    if (!json.trim()) {
+      throw new Error(
+        'The input is empty. Paste or upload a valid JSON object with "company" and "filings".'
+      );
+    }
     try {
       parsed = JSON.parse(json);
     } catch {
-      throw new Error('Invalid JSON file: could not parse file contents.');
+      throw new Error(
+        'Invalid JSON syntax. Check for missing quotes, commas, or brackets and try again.'
+      );
     }
   }
 
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error('Invalid filing format: root JSON value must be an object.');
-  }
-
-  if (USE_MOCK) {
-    const hasStoryFields =
-      parsed.company || Array.isArray(parsed.years) || Array.isArray(parsed.issues);
-
-    if (!hasStoryFields) {
-      throw new Error(
-        'Uploaded JSON is missing expected fields (e.g. "company", "years", or "issues").'
-      );
-    }
-
-    return normalizeStory({
-      ...parsed,
-      company: {
-        name: parsed.company?.name
-          ? `${parsed.company.name} (Mock Analysis)`
-          : 'Uploaded Company (Mock Analysis)',
-      },
-      summary:
-        parsed.summary ||
-        'Mock analysis generated locally from the uploaded JSON file.',
-    });
+    throw new Error(
+      'Wrong JSON shape: the root value must be an object like { "company": "...", "filings": [...] }.'
+    );
   }
 
   const data = await requestJson('/api/analyze', {
@@ -254,5 +214,5 @@ export async function analyzeFile(json) {
     body: JSON.stringify(parsed),
   });
 
-  return normalizeStory(data);
+  return normalizeStory(data, { isSnapshot: false });
 }

@@ -1,25 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { analyzeFile, getStory, USE_MOCK } from './api/client';
+import { analyzeFile, getStory } from './api/client';
 import FinancialChart from './components/FinancialChart';
 import IssueList from './components/IssueList';
-import LoginPage from './components/LoginPage';
 import StateMessage from './components/StateMessage';
-import SummaryCards from './components/SummaryCards';
 import Timeline from './components/Timeline';
 import UploadBox from './components/UploadBox';
 
 export default function App() {
-  const isLoginRoute =
-    typeof window !== 'undefined' && window.location.pathname === '/login';
-
-  if (isLoginRoute) {
-    return <LoginPage />;
-  }
-
-  return <StoryPage />;
-}
-
-function StoryPage() {
   const [story, setStory] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -55,7 +42,9 @@ function StoryPage() {
       setIsCustomStory(true);
       return true;
     } catch (err) {
-      setUploadError(err?.message || 'Unable to analyze the uploaded file.');
+      setUploadError(
+        err?.message || 'Could not analyze the uploaded JSON. Please check its format.'
+      );
       return false;
     } finally {
       setAnalyzing(false);
@@ -71,13 +60,33 @@ function StoryPage() {
         !story.summary));
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
-      <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
+    <div className="min-h-screen bg-white text-[#1B2838] antialiased">
+      <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
+          <a
+            href="/"
+            className="inline-flex min-h-[44px] items-center"
+            aria-label="FileSure home"
+          >
+            <img
+              src="/logo.png"
+              alt="Filesure"
+              className="h-6 w-auto object-contain sm:h-7"
+            />
+          </a>
+
+          {story?.isSnapshot && !isCustomStory && (
+            <span className="border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-medium text-[#1B2838]/80">
+              Saved copy (live API unavailable or slow)
+            </span>
+          )}
+        </div>
+
         {loading && (
           <StateMessage
             type="loading"
-            title="Server is waking up"
-            message="Loading company story, financial history, and filing insights..."
+            title="Loading company story"
+            message="Reading MCA filings and checking figures..."
           />
         )}
 
@@ -94,66 +103,69 @@ function StoryPage() {
         {isStoryEmpty && (
           <StateMessage
             type="empty"
-            title="No company story available"
-            message="We could not find any yearly figures or filing events to display."
+            title="No filings found"
+            message="This filing has no yearly figures or events to display."
             actionLabel="Retry"
             onAction={loadStory}
           />
         )}
 
         {!loading && !error && !isStoryEmpty && story && (
-          <div className="space-y-10 sm:space-y-14">
-            <header className="border-b border-slate-200/80 pb-8 sm:pb-10">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <a href="/" className="inline-flex items-center">
-                  <img
-                    src="/logo.png"
-                    alt="Filesure"
-                    className="h-7 w-auto object-contain sm:h-8"
-                  />
-                </a>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium tracking-wide text-indigo-700 ring-1 ring-inset ring-indigo-600/15">
-                    A Company&apos;s Story
-                  </span>
-                  {USE_MOCK && (
-                    <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-300/60">
-                      Sample Data
-                    </span>
-                  )}
-                </div>
-              </div>
+          <main className="space-y-10 pt-8">
+            {/* 1. Company name, CIN, status, and 2-3 sentence summary */}
+            <header className="max-w-[70ch]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#5B2A66]">
+                A company&apos;s story
+              </p>
 
-              <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+              <h1 className="mt-2 break-words text-2xl font-bold tracking-tight text-[#1B2838] sm:text-4xl">
                 {story.company?.name || 'Unnamed Company'}
               </h1>
 
+              <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm text-[#1B2838]/85 tabular-nums">
+                <div>
+                  <dt className="inline font-semibold text-[#1B2838]">CIN: </dt>
+                  <dd className="inline">{story.company?.cin || 'Not available'}</dd>
+                </div>
+                <div>
+                  <dt className="inline font-semibold text-[#1B2838]">Status: </dt>
+                  <dd className="inline">{story.company?.status || 'Not available'}</dd>
+                </div>
+              </dl>
+
               {story.summary && (
-                <p className="mt-3 line-clamp-2 max-w-3xl text-base leading-relaxed text-slate-600 sm:text-lg">
+                <p className="mt-4 text-base leading-relaxed text-[#1B2838]/90">
                   {story.summary}
                 </p>
               )}
             </header>
 
-            <main className="space-y-10 sm:space-y-12">
-              <SummaryCards years={story.years} issues={story.issues} />
+            {/* 2. Problems found */}
+            <IssueList issues={story.issues} />
 
-              <IssueList issues={story.issues} />
+            {/* 3. Revenue and profit by year (chart + table) */}
+            <FinancialChart years={story.years} />
 
-              <FinancialChart years={story.years} />
+            {/* 4. Year-by-year timeline (newest first, expandable) */}
+            <Timeline years={story.years} />
 
-              <Timeline years={story.years} />
-
-              <UploadBox
-                onAnalyze={handleAnalyze}
-                onResetToSample={loadStory}
-                isAnalyzing={analyzing}
-                isCustomStory={isCustomStory}
-                error={uploadError}
-              />
-            </main>
-          </div>
+            {/* 5. Try other filings */}
+            <UploadBox
+              onAnalyze={handleAnalyze}
+              onResetToSample={loadStory}
+              isAnalyzing={analyzing}
+              isCustomStory={isCustomStory}
+              error={uploadError}
+            />
+          </main>
         )}
+
+        <footer className="mt-14 border-t border-slate-200 pt-6 text-xs text-[#1B2838]/65">
+          <p className="max-w-[70ch]">
+            FileSure · Figures are shown as reported in the underlying filings
+            with consistent units applied for comparison.
+          </p>
+        </footer>
       </div>
     </div>
   );

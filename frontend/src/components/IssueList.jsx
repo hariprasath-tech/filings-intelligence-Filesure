@@ -1,72 +1,110 @@
+function inferWhyItMatters(title = '') {
+  if (/Mixed monetary units/i.test(title)) {
+    return 'Comparing rupees, lakhs, and crores directly would make earlier years look thousands of times larger or smaller than they are.';
+  }
+  if (/Unusual revenue/i.test(title)) {
+    return 'A sudden drop or jump of this size usually points to a mislabelled unit and would distort growth rates.';
+  }
+  if (/Missing accounts/i.test(title)) {
+    return 'Treating a missing year as zero would make it look like the business had no sales that year.';
+  }
+  if (/Revised accounts/i.test(title)) {
+    return 'Using the superseded filing would show outdated revenue and profit figures.';
+  }
+  if (/Duplicate filing/i.test(title)) {
+    return 'Counting the same filing twice would double that year’s numbers.';
+  }
+  if (/Non-standard date/i.test(title)) {
+    return 'Inconsistent date formats can cause filings to sort in the wrong order.';
+  }
+  if (/Loan repayment dated before/i.test(title)) {
+    return 'A repayment dated before the loan was registered indicates a clerical date error in the filing.';
+  }
+  return 'This inconsistency can affect how the company’s financial history is read.';
+}
+
 export default function IssueList({ issues = [] }) {
   const list = Array.isArray(issues) ? issues : [];
 
   return (
-    <section aria-labelledby="issues-heading" className="animate-fade-in space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+    <section aria-labelledby="problems-heading" className="border-t border-slate-200 pt-10">
+      <div className="max-w-[70ch]">
         <h2
-          id="issues-heading"
-          className="text-xl font-semibold tracking-tight text-[#10213A] sm:text-2xl"
+          id="problems-heading"
+          className="text-xl font-bold tracking-tight text-[#1B2838] sm:text-2xl"
         >
-          Things to Know About the Numbers
+          Problems found
         </h2>
-        {list.length > 0 && (
-          <span className="text-sm font-medium text-[#B45309]">
-            {list.length} {list.length === 1 ? 'note' : 'notes'}
-          </span>
-        )}
+        <p className="mt-1 text-sm text-[#1B2838]/75">
+          {list.length === 0
+            ? 'No inconsistencies were detected in the filings.'
+            : `${list.length} ${list.length === 1 ? 'inconsistency' : 'inconsistencies'} found in the underlying filings.`}
+        </p>
       </div>
 
-      {list.length === 0 ? (
-        <div className="rounded-2xl border border-[#E7E1D8] bg-white p-6 text-center shadow-sm sm:p-8">
-          <p className="text-base font-medium text-[#10213A]">
-            No problems found
-          </p>
-          <p className="mt-1 text-sm text-[#536175]">
-            Every year’s numbers are complete and consistent.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {list.map((issue, index) => (
-            <article
-              key={`${issue?.year ?? 'na'}-${issue?.title ?? index}-${index}`}
-              className="rounded-2xl border border-amber-200 bg-[#FFF9EB] p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-6"
-            >
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-inset ring-amber-300/70">
-                  {issue?.year !== null && issue?.year !== undefined
-                    ? issue.year
-                    : 'Unspecified year'}
-                </span>
-                <h3 className="text-base font-semibold text-[#10213A] sm:text-lg">
-                  {issue?.title || 'Untitled Note'}
-                </h3>
-              </div>
+      {list.length > 0 && (
+        <ul className="mt-6 divide-y divide-slate-200 border-y border-slate-200">
+          {list.map((issue, index) => {
+            const hasYear = issue?.year !== null && issue?.year !== undefined;
+            const fyLabel = hasYear
+              ? `${issue.year}-${String(issue.year + 1).slice(-2)}`
+              : 'All years';
 
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#92400E]">
-                    What was found
-                  </p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#2C3B52]">
-                    {issue?.detail || 'No extra details were provided.'}
-                  </p>
-                </div>
+            return (
+              <li
+                key={`${issue?.year ?? 'all'}-${issue?.title ?? index}-${index}`}
+                className="py-5"
+              >
+                <div className="max-w-[70ch] space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="inline-flex items-center border border-[#8A4B08]/35 bg-[#8A4B08]/10 px-2.5 py-0.5 text-xs font-semibold text-[#8A4B08] tabular-nums">
+                        Problem · {fyLabel}
+                      </span>
+                      <h3 className="text-base font-semibold text-[#1B2838]">
+                        {issue?.title || 'Data inconsistency'}
+                      </h3>
+                    </div>
 
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#92400E]">
-                    How this page handles it
+                    {hasYear && (
+                      <a
+                        href={`#year-${issue.year}`}
+                        className="inline-flex min-h-[44px] items-center text-sm font-semibold text-[#5B2A66] underline underline-offset-4 hover:text-[#441E4D]"
+                      >
+                        Jump to {fyLabel}
+                      </a>
+                    )}
+                  </div>
+
+                  <p className="text-sm leading-relaxed text-[#1B2838]/90">
+                    <span className="font-semibold text-[#8A4B08]">What is wrong: </span>
+                    {issue?.detail || 'No details provided.'}
                   </p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#2C3B52]">
-                    {issue?.handling ||
-                      'Shown as "Not available" and left out of comparisons instead of guessing.'}
+
+                  <p className="text-sm leading-relaxed text-[#1B2838]/85">
+                    <span className="font-semibold text-[#1B2838]">Why it matters: </span>
+                    {inferWhyItMatters(issue?.title)}
                   </p>
+
+                  <p className="text-sm leading-relaxed text-[#1B2838]/85">
+                    <span className="font-semibold text-[#1B2838]">How this page handled it: </span>
+                    {issue?.handling || 'Displayed as reported without altering raw records.'}
+                  </p>
+
+                  {(issue?.originalValue || issue?.usedValue) && (
+                    <p className="text-xs leading-relaxed text-[#1B2838]/75 tabular-nums">
+                      {issue.originalValue && (
+                        <span>Original: {issue.originalValue}</span>
+                      )}
+                      {issue.originalValue && issue.usedValue && <span> · </span>}
+                      {issue.usedValue && <span>Used: {issue.usedValue}</span>}
+                    </p>
+                  )}
                 </div>
-              </div>
-            </article>
-          ))}
-        </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );
