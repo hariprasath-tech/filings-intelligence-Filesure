@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { askCompany } from '../api/client';
 import { LANGUAGES, t } from '../i18n';
+import VoiceOrb from './VoiceOrb';
 
 export default function AskChat({
   companyName = 'this company',
@@ -371,6 +372,13 @@ export default function AskChat({
             </button>
           </form>
         </section>
+      )}
+      {open && (listening || speakingIndex !== null) && (
+        <VoiceOrb
+          lang={lang}
+          mode={speakingIndex !== null ? 'speaking' : 'listening'}
+          onStop={stopVoice}
+        />
       )}
     </div>
   );
