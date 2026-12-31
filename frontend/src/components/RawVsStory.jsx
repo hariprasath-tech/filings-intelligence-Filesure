@@ -1,10 +1,13 @@
+import { t } from '../i18n';
+import { formatStructuredIssue } from '../i18n/formatters';
+
 function findYearEntry(years, startYear) {
   return (Array.isArray(years) ? years : []).find(
     (y) => Number(y.year) === Number(startYear)
   );
 }
 
-export default function RawVsStory({ rawFilings = [], years = [], issues = [] }) {
+export default function RawVsStory({ rawFilings = [], years = [], issues = [], lang = 'en' }) {
   const filings = Array.isArray(rawFilings) ? rawFilings : [];
 
   if (filings.length === 0) {
@@ -31,40 +34,41 @@ export default function RawVsStory({ rawFilings = [], years = [], issues = [] })
   const loanIssue = (Array.isArray(issues) ? issues : []).find((i) =>
     /Loan repayment dated before/i.test(i?.title || '')
   );
+  const localizedLoanIssue = loanIssue ? formatStructuredIssue(loanIssue, filings, lang) : null;
 
   const comparisons = [
     s1081Records.length > 0 && {
       title: 'Duplicate ID S1081 & DD/MM/YYYY date (2018-19)',
       raw: s1081Records,
       storyText: y2018
-        ? `Counted once for ${y2018.financialYear}: revenue ₹${y2018.revenue} lakh, profit ₹${y2018.profit} lakh (${y2018.source?.label || 'Accounts'}).`
-        : 'Counted once for 2018-19.',
+        ? `${t(lang, 'chart.revSeries')}: ₹${y2018.revenue}, ${t(lang, 'chart.profSeries')}: ₹${y2018.profit} (${y2018.financialYear}).`
+        : '2018-19.',
     },
     mixedUnitRecords.length > 0 && {
       title: 'Mixed monetary units (rupees, lakhs, crores)',
       raw: mixedUnitRecords,
-      storyText: `Converted to ₹ lakh for consistent charts while keeping original units visible: 2016-17 = ${y2016?.revenue ?? 'Not available'} lakh (from ${y2016?.originalRevenue} ${y2016?.originalUnit}); 2022-23 = ${y2022?.revenue ?? 'Not available'} lakh (from ${y2022?.originalRevenue} ${y2022?.originalUnit}).`,
+      storyText: `2016-17 = ${y2016?.revenue ?? t(lang, 'app.notAvailable')} lakh (${y2016?.originalRevenue} ${y2016?.originalUnit}); 2022-23 = ${y2022?.revenue ?? t(lang, 'app.notAvailable')} lakh (${y2022?.originalRevenue} ${y2022?.originalUnit}).`,
     },
     revised2021Records.length > 1 && {
       title: 'Revised 2021-22 accounts (S1166 vs S1171)',
       raw: revised2021Records,
       storyText: y2021
-        ? `Used the later revised filing for ${y2021.financialYear}: revenue ₹${y2021.revenue} lakh, profit ₹${y2021.profit} lakh (${y2021.source?.label || ''}).`
-        : 'Used the revised 2021-22 filing.',
+        ? `${y2021.financialYear}: ₹${y2021.revenue} lakh / ₹${y2021.profit} lakh (${y2021.source?.label || ''}).`
+        : '2021-22.',
     },
     loanRecords.length > 0 && {
-      title: 'Loan repaid dated before loan registration',
+      title: localizedLoanIssue?.title || 'Loan repaid dated before loan registration',
       raw: loanRecords,
-      storyText: loanIssue
-        ? `${loanIssue.detail} ${loanIssue.handling}`
-        : 'Both dates kept as filed and sorted chronologically in the timeline.',
+      storyText: localizedLoanIssue
+        ? `${localizedLoanIssue.detail} ${localizedLoanIssue.handling}`
+        : 'Both dates kept as filed and sorted chronologically.',
     },
     s1239Record && {
-      title: '2023-24 sudden drop ("8.91 lakhs")',
+      title: '2023-24 ("8.91 lakhs")',
       raw: [s1239Record],
       storyText: y2023
-        ? `Shown as reported (₹${y2023.revenue} lakh, profit ₹${y2023.profit} lakh), marked Unreliable, and excluded from growth comparisons.`
-        : 'Marked Unreliable and excluded from comparisons.',
+        ? `₹${y2023.revenue} lakh / ₹${y2023.profit} lakh — ${t(lang, 'chart.unreliable')}.`
+        : t(lang, 'chart.unreliable'),
     },
   ].filter(Boolean);
 
@@ -83,11 +87,10 @@ export default function RawVsStory({ rawFilings = [], years = [], issues = [] })
           id="raw-vs-story-heading"
           className="text-xl font-bold tracking-tight text-[#1B2838] sm:text-2xl"
         >
-          Raw filings vs the story
+          {t(lang, 'raw.heading')}
         </h2>
         <p className="mt-1 text-sm text-[#1B2838]/75">
-          Exact records from the filings JSON beside how this page presents them
-          without altering the underlying data.
+          {t(lang, 'raw.subtitle')}
         </p>
       </div>
 
@@ -101,7 +104,7 @@ export default function RawVsStory({ rawFilings = [], years = [], issues = [] })
             <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#1B2838]/70">
-                  Raw filing record(s)
+                  {t(lang, 'raw.rawLabel')}
                 </p>
                 <pre className="mt-1.5 max-h-48 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-[#1B2838] tabular-nums">
                   {JSON.stringify(item.raw, null, 2)}
@@ -109,7 +112,7 @@ export default function RawVsStory({ rawFilings = [], years = [], issues = [] })
               </div>
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#5B2A66]">
-                  What the page says
+                  {t(lang, 'raw.storyLabel')}
                 </p>
                 <p className="mt-1.5 text-sm leading-relaxed text-[#1B2838]/90">
                   {item.storyText}

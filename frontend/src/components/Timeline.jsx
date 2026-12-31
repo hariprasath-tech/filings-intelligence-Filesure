@@ -1,14 +1,55 @@
 import { useState } from 'react';
+import { t } from '../i18n';
+import { formatStructuredEvent } from '../i18n/formatters';
 
 const INITIAL_YEARS_VISIBLE = 12;
 
 const FILTERS = [
-  { id: 'all', label: 'All' },
-  { id: 'accounts', label: 'Accounts' },
-  { id: 'directors', label: 'Directors' },
-  { id: 'loans', label: 'Loans & Shares' },
-  { id: 'problems', label: 'Unreliable / Missing' },
+  { id: 'all', key: 'timeline.filterAll' },
+  { id: 'accounts', key: 'timeline.filterAccounts' },
+  { id: 'directors', key: 'timeline.filterDirectors' },
+  { id: 'loans', key: 'timeline.filterLoans' },
+  { id: 'problems', key: 'timeline.filterProblems' },
 ];
+
+function getFilingFy(f) {
+  if (typeof f?.financial_year === 'string' && /^\d{4}/.test(f.financial_year)) {
+    return f.financial_year;
+  }
+  const iso = /^(\d{4})-(\d{2})/.exec(f?.filed || '');
+  if (iso) {
+    const y = Number(iso[1]);
+    const m = Number(iso[2]);
+    const start = m >= 4 ? y : y - 1;
+    return `${start}-${String(start + 1).slice(-2)}`;
+  }
+  const dmy = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(f?.filed || '');
+  if (dmy) {
+    const y = Number(dmy[3]);
+    const m = Number(dmy[2]);
+    const start = m >= 4 ? y : y - 1;
+    return `${start}-${String(start + 1).slice(-2)}`;
+  }
+  return '';
+}
+
+function getLocalizedEventsForYear(entry, rawFilings = [], lang = 'en') {
+  if (lang === 'en' || !Array.isArray(rawFilings) || rawFilings.length === 0) {
+    return Array.isArray(entry.events) ? entry.events.filter(Boolean) : [];
+  }
+  const fyLabel = entry.financialYear || String(entry.year);
+  const seenIds = new Set();
+  const matched = rawFilings.filter((f) => {
+    if (getFilingFy(f) !== fyLabel) return false;
+    if (f?.id && seenIds.has(f.id)) return false;
+    if (f?.id) seenIds.add(f.id);
+    return true;
+  });
+  if (matched.length === 0) {
+    return Array.isArray(entry.events) ? entry.events.filter(Boolean) : [];
+  }
+  return matched.map((f) => formatStructuredEvent(f, lang)).filter(Boolean);
+}
 
 function matchesFilter(entry, filterId) {
   if (filterId === 'all') return true;
@@ -20,9 +61,9 @@ function matchesFilter(entry, filterId) {
   return true;
 }
 
-function YearRow({ entry }) {
+function YearRow({ entry, rawFilings = [], lang = 'en' }) {
   const [expanded, setExpanded] = useState(false);
-  const events = Array.isArray(entry.events) ? entry.events.filter(Boolean) : [];
+  const events = getLocalizedEventsForYear(entry, rawFilings, lang);
   const fyLabel = entry.financialYear || String(entry.year);
 
   return (
@@ -35,7 +76,7 @@ function YearRow({ entry }) {
             </h3>
             {entry.unreliable && (
               <span className="border border-[#8A4B08]/35 bg-[#8A4B08]/10 px-2 py-0.5 text-xs font-semibold text-[#8A4B08]">
-                Unreliable
+                {t(lang, 'chart.unreliable')}
               </span>
             )}
           </div>
@@ -47,14 +88,14 @@ function YearRow({ entry }) {
             className="inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-[#5B2A66] underline underline-offset-4 hover:text-[#441E4D] print:hidden"
           >
             {expanded
-              ? 'Hide source filings'
-              : `Show source filings (${events.length})`}
+              ? t(lang, 'timeline.hideSources')
+              : t(lang, 'timeline.showSources', { count: events.length })}
           </button>
         </div>
 
         {events.length === 0 ? (
           <p className="mt-2 text-sm text-[#1B2838]/75">
-            No filings were recorded in this financial year.
+            {t(lang, 'timeline.noEvents')}
           </p>
         ) : (
           <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-[#1B2838]/90">
@@ -74,7 +115,7 @@ function YearRow({ entry }) {
             {entry.source ? (
               <p>
                 <span className="font-semibold text-[#1B2838]">
-                  Primary accounts filing:{' '}
+                  {t(lang, 'timeline.primarySource')}{' '}
                 </span>
                 {entry.source.label}
                 {entry.source.id && (
@@ -84,7 +125,7 @@ function YearRow({ entry }) {
                 )}
               </p>
             ) : (
-              <p>No Accounts form was filed for {fyLabel}.</p>
+              <p>{t(lang, 'timeline.noAccountsFy', { fy: fyLabel })}</p>
             )}
           </div>
         </div>
@@ -93,7 +134,7 @@ function YearRow({ entry }) {
   );
 }
 
-export default function Timeline({ years = [] }) {
+export default function Timeline({ years = [], rawFilings = [], lang = 'en' }) {
   const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -128,28 +169,27 @@ export default function Timeline({ years = [] }) {
           id="timeline-heading"
           className="text-xl font-bold tracking-tight text-[#1B2838] sm:text-2xl"
         >
-          Year-by-year timeline
+          {t(lang, 'timeline.heading')}
         </h2>
         <p className="mt-1 text-sm text-[#1B2838]/75">
-          Newest financial year first. Search or filter events, and expand any
-          year to inspect its source filing details.
+          {t(lang, 'timeline.subtitle')}
         </p>
 
         {/* Search & filter controls */}
         <div className="mt-4 space-y-3 print:hidden">
           <label htmlFor="timeline-search" className="sr-only">
-            Search timeline
+            {t(lang, 'timeline.searchPlaceholder')}
           </label>
           <input
             id="timeline-search"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search events, directors, loans, or year (e.g. 2021)..."
+            placeholder={t(lang, 'timeline.searchPlaceholder')}
             className="min-h-[44px] w-full rounded-md border border-slate-300 bg-white px-3.5 text-sm text-[#1B2838] placeholder:text-slate-400"
           />
 
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter timeline">
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t(lang, 'timeline.heading')}>
             {FILTERS.map((f) => {
               const active = filter === f.id;
               return (
@@ -164,7 +204,7 @@ export default function Timeline({ years = [] }) {
                       : 'border-slate-300 bg-white text-[#1B2838] hover:bg-slate-50'
                   }`}
                 >
-                  {f.label}
+                  {t(lang, f.key)}
                 </button>
               );
             })}
@@ -175,7 +215,7 @@ export default function Timeline({ years = [] }) {
       {filtered.length === 0 ? (
         <div className="mt-6 max-w-[70ch] border-y border-slate-200 py-6">
           <p className="text-sm font-medium text-[#1B2838]">
-            No timeline entries match your search or filter.
+            {t(lang, 'timeline.noResults')}
           </p>
           {(trimmedQuery || filter !== 'all') && (
             <button
@@ -186,7 +226,7 @@ export default function Timeline({ years = [] }) {
               }}
               className="mt-3 inline-flex min-h-[44px] items-center rounded-md border border-[#5B2A66] px-4 text-sm font-semibold text-[#5B2A66] hover:bg-[#5B2A66]/5"
             >
-              Clear search and filters
+              {t(lang, 'timeline.clearFilters')}
             </button>
           )}
         </div>
@@ -194,7 +234,7 @@ export default function Timeline({ years = [] }) {
         <>
           <ul className="mt-6 divide-y divide-slate-200 border-y border-slate-200">
             {visible.map((entry) => (
-              <YearRow key={entry.year} entry={entry} />
+              <YearRow key={entry.year} entry={entry} rawFilings={rawFilings} lang={lang} />
             ))}
           </ul>
 
@@ -206,8 +246,8 @@ export default function Timeline({ years = [] }) {
                 className="inline-flex min-h-[44px] items-center rounded-md border border-[#5B2A66] px-4 py-2 text-sm font-semibold text-[#5B2A66] hover:bg-[#5B2A66]/5"
               >
                 {showAll
-                  ? 'Show fewer years'
-                  : `Show all ${filtered.length} years`}
+                  ? t(lang, 'timeline.showFewerYears')
+                  : t(lang, 'timeline.showAllYears', { count: filtered.length })}
               </button>
             </div>
           )}

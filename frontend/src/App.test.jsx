@@ -19,8 +19,10 @@ import IssueList from './components/IssueList';
 import OverviewCards from './components/OverviewCards';
 import RawVsStory from './components/RawVsStory';
 import SearchModal from './components/SearchModal';
+import SettingsPanel from './components/SettingsPanel';
 import Timeline from './components/Timeline';
 import UploadBox from './components/UploadBox';
+import { DICTIONARIES } from './i18n';
 import App from './App';
 
 const LIVE_STORY = {
@@ -254,7 +256,7 @@ describe('States & edge cases', () => {
 
   it('shows clear message when Timeline search has no results', () => {
     render(<Timeline years={LIVE_STORY.years} />);
-    fireEvent.change(screen.getByLabelText(/Search timeline/i), {
+    fireEvent.change(screen.getByLabelText(/Search events, directors/i), {
       target: { value: 'zzznonexistent' },
     });
     expect(screen.getByText(/No timeline entries match your search or filter/i)).toBeInTheDocument();
@@ -344,7 +346,7 @@ describe('App integration', () => {
     );
     expect(screen.getByText('Illustration')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Directors & Loans/i })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /Settings/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Settings/i })).toBeInTheDocument();
   });
 
   it('AskChat sends suggested question with payload, shows basic mode label, and offers Retry on failure', async () => {
@@ -378,6 +380,7 @@ describe('App integration', () => {
         body: JSON.stringify({
           question: 'How is the company doing?',
           payload: customPayload,
+          lang: 'en',
         }),
       })
     );
@@ -425,7 +428,7 @@ describe('App integration', () => {
 
     const { unmount } = render(<AskChat companyName="Test Co" />);
     fireEvent.click(screen.getByRole('button', { name: /Ask about this company/i }));
-    expect(screen.queryByRole('button', { name: /Ask by voice/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Listening/i })).not.toBeInTheDocument();
     unmount();
 
     // Mock SpeechRecognition throwing not-allowed
@@ -437,7 +440,7 @@ describe('App integration', () => {
     };
     render(<AskChat companyName="Test Co" />);
     fireEvent.click(screen.getByRole('button', { name: /Ask about this company/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Ask by voice/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Listening/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/Microphone permission was denied/i);
 
     delete window.SpeechRecognition;
@@ -471,5 +474,89 @@ describe('App integration', () => {
     const dot1 = screen.getByRole('button', { name: /Note 1: 2023-24 unreliable/i });
     fireEvent.click(dot1);
     expect(screen.getByRole('note')).toHaveTextContent(/8\.91 lakhs vs 638 lakhs/i);
+  });
+
+  it('i18n dictionaries have every English key in Tamil and Hindi', () => {
+    const enKeys = Object.keys(DICTIONARIES.en);
+    expect(enKeys.length).toBeGreaterThan(50);
+
+    for (const lang of ['ta', 'hi']) {
+      const dict = DICTIONARIES[lang];
+      const missing = enKeys.filter(
+        (key) => typeof dict[key] !== 'string' || dict[key].trim() === ''
+      );
+      expect(missing, `Missing or empty keys in ${lang}`).toEqual([]);
+    }
+  });
+
+  it('SettingsPanel switches language, theme, and text size and App updates html attributes', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Network down'));
+
+    render(<App />);
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: /Tarangini Packaging Private Limited/i })
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'தமிழ்' }));
+    expect(document.documentElement.lang).toBe('ta');
+    expect(window.localStorage.getItem('filesure.lang')).toBe('ta');
+
+    fireEvent.click(screen.getByRole('button', { name: DICTIONARIES.ta['settings.themeDark'] }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem('filesure.theme')).toBe('dark');
+
+    fireEvent.click(screen.getByRole('button', { name: DICTIONARIES.ta['settings.sizeLarge'] }));
+    expect(document.documentElement.dataset.textSize).toBe('large');
+    expect(window.localStorage.getItem('filesure.textSize')).toBe('large');
+
+    // Reset back to English/light/normal for isolation
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Standard' }));
+  });
+
+  it('AskChat hides speaker button when no voice exists for chosen language and shows it when available', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({
+        answer: 'பதில் கிடைத்தது.',
+        mode: 'basic',
+      }),
+    });
+
+    const origSpeech = window.speechSynthesis;
+    const origUtterance = window.SpeechSynthesisUtterance;
+    window.SpeechSynthesisUtterance = function MockUtterance() {};
+
+    // Case 1: Only en-IN voice available -> hidden when lang="ta"
+    window.speechSynthesis = {
+      getVoices: () => [{ lang: 'en-IN', name: 'English India' }],
+      cancel: vi.fn(),
+      speak: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+
+    const { unmount } = render(<AskChat companyName="Test Co" lang="ta" />);
+    fireEvent.click(screen.getByRole('button', { name: DICTIONARIES.ta['chat.button'] }));
+    fireEvent.click(screen.getByRole('button', { name: DICTIONARIES.ta['chat.q1'] }));
+    expect(await screen.findByText('பதில் கிடைத்தது.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: DICTIONARIES.ta['chat.listen'] })).not.toBeInTheDocument();
+    unmount();
+
+    // Case 2: ta-IN voice available -> shown when lang="ta"
+    window.speechSynthesis.getVoices = () => [{ lang: 'ta-IN', name: 'Tamil India' }];
+    render(<AskChat companyName="Test Co" lang="ta" />);
+    fireEvent.click(screen.getByRole('button', { name: DICTIONARIES.ta['chat.button'] }));
+    fireEvent.click(screen.getByRole('button', { name: DICTIONARIES.ta['chat.q1'] }));
+    expect(await screen.findByText('பதில் கிடைத்தது.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: DICTIONARIES.ta['chat.listen'] })).toBeInTheDocument();
+
+    window.speechSynthesis = origSpeech;
+    window.SpeechSynthesisUtterance = origUtterance;
   });
 });

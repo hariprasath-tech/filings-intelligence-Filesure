@@ -90,7 +90,8 @@ export async function askAboutCompany(req, res, next) {
       story = buildStory(doc);
     }
 
-    const result = await answerQuestion({ question, story });
+    const lang = ['en', 'ta', 'hi'].includes(req.body?.lang) ? req.body.lang : 'en';
+    const result = await answerQuestion({ question, story, lang });
     return res.status(200).json(result);
   } catch (err) {
     if (err?.name?.startsWith('Mongo')) {

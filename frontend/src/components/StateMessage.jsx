@@ -1,20 +1,23 @@
+import { t } from '../i18n';
+
 export default function StateMessage({
   type = 'loading',
   title,
   message,
-  actionLabel = 'Retry',
+  actionLabel,
   onAction,
+  lang = 'en',
 }) {
   const defaultTitles = {
-    loading: 'Loading company filings',
-    empty: 'No filings to display',
-    error: 'Could not complete request',
+    loading: t(lang, 'app.loadingTitle'),
+    empty: t(lang, 'app.emptyTitle'),
+    error: t(lang, 'app.errorTitle'),
   };
 
   const defaultMessages = {
-    loading: 'Reading the company story from the server.',
-    empty: 'No yearly figures or events were found in this filing.',
-    error: 'Please check your connection or input and try again.',
+    loading: t(lang, 'app.loadingMsg'),
+    empty: t(lang, 'app.emptyMsg'),
+    error: t(lang, 'app.errorTitle'),
   };
 
   const isError = type === 'error';
@@ -29,7 +32,11 @@ export default function StateMessage({
         className="text-xs font-semibold uppercase tracking-wider"
         style={{ color: isError ? '#8A4B08' : '#5B2A66' }}
       >
-        {type === 'loading' ? 'Loading' : isError ? 'Problem' : 'Empty'}
+        {type === 'loading'
+          ? 'FileSure'
+          : isError
+            ? t(lang, 'problems.badge', { fy: '' }).replace(/\s*·\s*$/, '')
+            : t(lang, 'app.emptyTitle')}
       </p>
 
       <h2 className="mt-2 text-xl font-semibold text-[#1B2838]">
@@ -47,7 +54,7 @@ export default function StateMessage({
             onClick={onAction}
             className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-[#5B2A66] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#492152]"
           >
-            {actionLabel}
+            {actionLabel || t(lang, 'app.retry')}
           </button>
         </div>
       )}

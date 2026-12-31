@@ -238,7 +238,7 @@ export async function analyzeFile(json) {
  * Asks a question about the current company (or uploaded filings payload) via POST /api/ask.
  * Returns { answer, mode }.
  */
-export async function askCompany(question, payload = null) {
+export async function askCompany(question, payload = null, lang = 'en') {
   const trimmed = typeof question === 'string' ? question.trim() : '';
   if (!trimmed) {
     throw new Error('Please type a question first.');
@@ -247,7 +247,9 @@ export async function askCompany(question, payload = null) {
     throw new Error('Question is too long (maximum 500 characters).');
   }
 
-  const body = payload ? { question: trimmed, payload } : { question: trimmed };
+  const body = payload
+    ? { question: trimmed, payload, lang }
+    : { question: trimmed, lang };
   const data = await requestJson('/api/ask', {
     method: 'POST',
     body: JSON.stringify(body),

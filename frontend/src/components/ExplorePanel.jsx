@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { t } from '../i18n';
 
 const TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'financials', label: 'Financials' },
-  { id: 'directors', label: 'Directors' },
-  { id: 'loans', label: 'Loans' },
-  { id: 'filings', label: 'Filings' },
+  { id: 'overview', key: 'explore.tabOverview' },
+  { id: 'financials', key: 'explore.tabFinancials' },
+  { id: 'directors', key: 'explore.tabDirectors' },
+  { id: 'loans', key: 'explore.tabLoans' },
+  { id: 'filings', key: 'explore.tabFilings' },
 ];
 
 function AnnotateDot({ number, label, explanation, activeDot, onActivate }) {
@@ -35,7 +36,7 @@ function AnnotateDot({ number, label, explanation, activeDot, onActivate }) {
   );
 }
 
-export default function ExplorePanel({ story }) {
+export default function ExplorePanel({ story, lang = 'en' }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [activeDot, setActiveDot] = useState(null);
 
@@ -88,10 +89,10 @@ export default function ExplorePanel({ story }) {
           id="explore-heading"
           className="text-lg font-bold tracking-tight text-[#1B2838] sm:text-xl"
         >
-          Explore the company
+          {t(lang, 'explore.heading')}
         </h2>
         <span className="text-xs text-[#1B2838]/70">
-          Tap or focus numbered dots for filing notes
+          {t(lang, 'explore.hint')}
         </span>
       </div>
 
@@ -123,7 +124,7 @@ export default function ExplorePanel({ story }) {
                   : 'bg-slate-50 text-[#1B2838] hover:bg-slate-100'
               }`}
             >
-              {tab.label}
+              {t(lang, tab.key)}
             </button>
           );
         })}

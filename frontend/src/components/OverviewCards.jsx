@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '../i18n';
 
 function useCountUp(target, durationMs = 600) {
   const numericTarget =
@@ -59,13 +60,13 @@ function useCountUp(target, durationMs = 600) {
   return displayValue;
 }
 
-function formatIndianAmount(valueInLakhs, unit = 'lakhs') {
+function formatIndianAmount(valueInLakhs, unit = 'lakhs', lang = 'en') {
   if (
     valueInLakhs === null ||
     valueInLakhs === undefined ||
     !Number.isFinite(Number(valueInLakhs))
   ) {
-    return 'Not available';
+    return t(lang, 'app.notAvailable');
   }
 
   const num = Number(valueInLakhs);
@@ -86,14 +87,14 @@ function formatIndianAmount(valueInLakhs, unit = 'lakhs') {
   return `${sign}₹${formatted} ${unit === 'lakhs' ? 'lakh' : unit}`;
 }
 
-function getComparisonNote(latest, previous, field) {
-  if (!latest) return 'No reliable filing available';
-  if (!previous) return 'First year on record';
+function getComparisonNote(latest, previous, field, lang = 'en') {
+  if (!latest) return t(lang, 'overview.noFiling');
+  if (!previous) return t(lang, 'overview.firstYear');
 
   const prevLabel = previous.financialYear || String(previous.year);
 
   if (previous.unreliable) {
-    return `Not compared with ${prevLabel} (unreliable)`;
+    return t(lang, 'overview.notComparedUnreliable', { fy: prevLabel });
   }
 
   if (
@@ -102,24 +103,24 @@ function getComparisonNote(latest, previous, field) {
     previous[field] === null ||
     previous[field] === undefined
   ) {
-    return `Not compared with ${prevLabel} (missing figure)`;
+    return t(lang, 'overview.notComparedMissing', { fy: prevLabel });
   }
 
   const curr = Number(latest[field]);
   const prev = Number(previous[field]);
   if (!Number.isFinite(curr) || !Number.isFinite(prev) || prev === 0) {
-    return `Prior year (${prevLabel}) figure: ${formatIndianAmount(previous[field], previous.unit)}`;
+    return `${prevLabel}: ${formatIndianAmount(previous[field], previous.unit, lang)}`;
   }
 
   const pct = (((curr - prev) / Math.abs(prev)) * 100).toFixed(1);
   const direction = curr > prev ? 'up' : curr < prev ? 'down' : 'unchanged';
   if (direction === 'unchanged') {
-    return `Unchanged vs ${prevLabel}`;
+    return t(lang, 'overview.unchangedVs', { fy: prevLabel });
   }
-  return `${direction === 'up' ? '+' : ''}${pct}% vs ${prevLabel}`;
+  return `${direction === 'up' ? '+' : ''}${pct}% · ${prevLabel}`;
 }
 
-export default function OverviewCards({ years = [], issues = [] }) {
+export default function OverviewCards({ years = [], issues = [], lang = 'en' }) {
   const sortedYears = [...(Array.isArray(years) ? years : [])]
     .filter((item) => item && item.year !== null && item.year !== undefined)
     .sort((a, b) => Number(a.year) - Number(b.year));
@@ -136,7 +137,7 @@ export default function OverviewCards({ years = [], issues = [] }) {
 
   const reliableFy = latestReliable
     ? latestReliable.financialYear || String(latestReliable.year)
-    : 'Not available';
+    : t(lang, 'app.notAvailable');
 
   const issueCount = Array.isArray(issues) ? issues.length : 0;
   const animatedRevenue = useCountUp(latestReliable?.revenue ?? null);
@@ -149,18 +150,18 @@ export default function OverviewCards({ years = [], issues = [] }) {
     Number(latestReliable.profit) < 0;
 
   const healthLabel = !latestReliable
-    ? 'No reliable accounts available'
+    ? t(lang, 'overview.healthNoAccounts')
     : latestReliable.profit === null
-      ? `Revenue reported in ${reliableFy}; profit not available`
+      ? t(lang, 'overview.healthNoProfit', { fy: reliableFy })
       : isLoss
-        ? `Loss-making in ${reliableFy}`
-        : `Profitable in ${reliableFy}`;
+        ? t(lang, 'overview.healthLoss', { fy: reliableFy })
+        : t(lang, 'overview.healthProfit', { fy: reliableFy });
 
   const cards = [
     {
-      title: `Latest reliable revenue · ${reliableFy}`,
-      value: formatIndianAmount(animatedRevenue, latestReliable?.unit),
-      note: getComparisonNote(latestReliable, previousYear, 'revenue'),
+      title: t(lang, 'overview.revTitle', { fy: reliableFy }),
+      value: formatIndianAmount(animatedRevenue, latestReliable?.unit, lang),
+      note: getComparisonNote(latestReliable, previousYear, 'revenue', lang),
       isAmber: Boolean(previousYear?.unreliable),
       borderColor: '#5B2A66',
       iconBg: 'bg-[#5B2A66]/10 text-[#5B2A66]',
@@ -171,9 +172,9 @@ export default function OverviewCards({ years = [], issues = [] }) {
       ),
     },
     {
-      title: `Latest reliable ${isLoss ? 'loss' : 'profit'} · ${reliableFy}`,
-      value: formatIndianAmount(animatedProfit, latestReliable?.unit),
-      note: getComparisonNote(latestReliable, previousYear, 'profit'),
+      title: t(lang, isLoss ? 'overview.lossTitle' : 'overview.profitTitle', { fy: reliableFy }),
+      value: formatIndianAmount(animatedProfit, latestReliable?.unit, lang),
+      note: getComparisonNote(latestReliable, previousYear, 'profit', lang),
       isAmber: Boolean(previousYear?.unreliable),
       borderColor: '#0F766E',
       iconBg: 'bg-[#0F766E]/10 text-[#0F766E]',
@@ -184,12 +185,14 @@ export default function OverviewCards({ years = [], issues = [] }) {
       ),
     },
     {
-      title: `Data problems · Through ${reliableFy}`,
+      title: t(lang, 'overview.problemsTitle', { fy: reliableFy }),
       value: String(animatedIssues ?? issueCount),
       note:
         issueCount === 0
-          ? 'No inconsistencies found'
-          : `${issueCount} ${issueCount === 1 ? 'problem' : 'problems'} flagged below`,
+          ? t(lang, 'overview.problemsZero')
+          : issueCount === 1
+            ? t(lang, 'overview.problemsOne')
+            : t(lang, 'overview.problemsMany', { count: issueCount }),
       isAmber: issueCount > 0,
       borderColor: '#8A4B08',
       iconBg: 'bg-[#8A4B08]/10 text-[#8A4B08]',
@@ -234,10 +237,10 @@ export default function OverviewCards({ years = [], issues = [] }) {
       {/* Company health summary with source year */}
       <div className="max-w-[70ch] border-l-4 border-[#5B2A66] bg-slate-50 px-4 py-3.5 text-sm text-[#1B2838]">
         <p className="font-semibold">
-          Company health: {healthLabel}
+          {t(lang, 'overview.healthPrefix')} {healthLabel}
         </p>
         <p className="mt-1 text-xs text-[#1B2838]/80 tabular-nums">
-          Source year: {reliableFy}
+          {t(lang, 'overview.sourceYear', { fy: reliableFy })}
           {latestReliable?.source?.label
             ? ` · ${latestReliable.source.label}`
             : ''}

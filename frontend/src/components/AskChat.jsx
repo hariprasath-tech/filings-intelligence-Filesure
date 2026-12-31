@@ -1,18 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { askCompany } from '../api/client';
-
-const SUGGESTED_QUESTIONS = [
-  'How is the company doing?',
-  'What problems were found?',
-  'What happened in 2023-24?',
-  'Who are the directors and lenders?',
-];
+import { LANGUAGES, t } from '../i18n';
 
 export default function AskChat({
   companyName = 'this company',
   uploadedPayload = null,
   open: controlledOpen,
   onOpenChange,
+  lang = 'en',
 }) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
@@ -29,7 +24,11 @@ export default function AskChat({
   const [lastQuestion, setLastQuestion] = useState('');
   const [listening, setListening] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState(null);
+  const [voices, setVoices] = useState([]);
   const recognitionRef = useRef(null);
+
+  const speechLang =
+    LANGUAGES.find((item) => item.id === lang)?.speechLang || 'en-IN';
 
   const SpeechRecognitionCtor =
     typeof window !== 'undefined'
@@ -42,10 +41,32 @@ export default function AskChat({
     typeof window.SpeechSynthesisUtterance !== 'undefined';
 
   useEffect(() => {
+    if (!supportsSpeechOutput) return undefined;
+
+    const loadVoices = () => {
+      const available = window.speechSynthesis.getVoices?.() || [];
+      setVoices(Array.isArray(available) ? available : []);
+    };
+
+    loadVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+    return () => {
+      window.speechSynthesis?.removeEventListener?.('voiceschanged', loadVoices);
+    };
+  }, [supportsSpeechOutput]);
+
+  const matchingVoice = voices.find((v) =>
+    String(v?.lang || '')
+      .toLowerCase()
+      .startsWith(lang.toLowerCase())
+  );
+  const canSpeakCurrentLang = supportsSpeechOutput && Boolean(matchingVoice);
+
+  useEffect(() => {
     return () => {
       recognitionRef.current?.stop?.();
       if (supportsSpeechOutput) {
-        window.speechSynthesis.cancel();
+        window.speechSynthesis?.cancel?.();
       }
     };
   }, [supportsSpeechOutput]);
@@ -71,7 +92,7 @@ export default function AskChat({
 
     try {
       const recognition = new SpeechRecognitionCtor();
-      recognition.lang = 'en-IN';
+      recognition.lang = speechLang;
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
 
@@ -88,11 +109,9 @@ export default function AskChat({
           event?.error === 'not-allowed' ||
           event?.error === 'service-not-allowed'
         ) {
-          setError(
-            'Microphone permission was denied. Please allow mic access in your browser or type your question.'
-          );
+          setError(t(lang, 'chat.micDenied'));
         } else if (event?.error !== 'aborted') {
-          setError('Could not capture voice input. Please try typing your question.');
+          setError(t(lang, 'chat.micError'));
         }
       };
 
@@ -105,12 +124,12 @@ export default function AskChat({
       recognition.start();
     } catch {
       setListening(false);
-      setError('Could not start voice input. Please type your question.');
+      setError(t(lang, 'chat.micError'));
     }
   };
 
   const handleSpeak = (text, idx) => {
-    if (!supportsSpeechOutput) return;
+    if (!canSpeakCurrentLang) return;
 
     if (speakingIndex === idx) {
       window.speechSynthesis.cancel();
@@ -120,7 +139,10 @@ export default function AskChat({
 
     window.speechSynthesis.cancel();
     const utterance = new window.SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-IN';
+    utterance.lang = matchingVoice?.lang || speechLang;
+    if (matchingVoice) {
+      utterance.voice = matchingVoice;
+    }
     utterance.onend = () => setSpeakingIndex(null);
     utterance.onerror = () => setSpeakingIndex(null);
     setSpeakingIndex(idx);
@@ -140,16 +162,13 @@ export default function AskChat({
 
     setLoading(true);
     try {
-      const res = await askCompany(trimmed, uploadedPayload);
+      const res = await askCompany(trimmed, uploadedPayload, lang);
       setMessages((prev) => [
         ...prev,
         { role: 'assistant', text: res.answer, mode: res.mode },
       ]);
     } catch (err) {
-      setError(
-        err?.message ||
-          'Could not reach the server. It may be slow or down — please retry.'
-      );
+      setError(err?.message || t(lang, 'app.retry'));
     } finally {
       setLoading(false);
     }
@@ -160,6 +179,13 @@ export default function AskChat({
     sendQuestion(input);
   };
 
+  const suggestedQuestions = [
+    t(lang, 'chat.q1'),
+    t(lang, 'chat.q2'),
+    t(lang, 'chat.q3'),
+    t(lang, 'chat.q4'),
+  ];
+
   return (
     <div className="print:hidden">
       {/* Floating button positioned above mobile bottom bar */}
@@ -167,10 +193,10 @@ export default function AskChat({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="Ask about this company"
+          aria-label={t(lang, 'chat.button')}
           className="animate-chat-float fixed bottom-16 right-4 z-40 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#5B2A66] px-4 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-[#492152] md:bottom-6 md:right-6"
         >
-          <span>Ask about this company</span>
+          <span>{t(lang, 'chat.button')}</span>
         </button>
       )}
 
@@ -178,16 +204,16 @@ export default function AskChat({
       {open && (
         <section
           role="dialog"
-          aria-label="Ask about this company"
+          aria-label={t(lang, 'chat.button')}
           className="animate-panel-pop fixed inset-0 z-50 flex flex-col bg-white md:inset-auto md:bottom-6 md:right-6 md:h-[540px] md:w-[380px] md:rounded-xl md:border md:border-slate-300 md:shadow-xl"
         >
           <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-[#5B2A66] px-4 py-3 text-white md:rounded-t-xl">
             <div className="min-w-0">
               <h2 className="truncate text-sm font-bold">
-                Ask about {companyName}
+                {t(lang, 'chat.title', { company: companyName })}
               </h2>
               <p className="text-[11px] text-white/80">
-                Answers strictly from the processed filings
+                {t(lang, 'chat.subtitle')}
               </p>
             </div>
             <button
@@ -196,10 +222,10 @@ export default function AskChat({
                 stopVoice();
                 setOpen(false);
               }}
-              aria-label="Close chat"
+              aria-label={t(lang, 'chat.close')}
               className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md px-2 text-xs font-semibold text-white hover:bg-white/15"
             >
-              Close
+              {t(lang, 'chat.close')}
             </button>
           </div>
 
@@ -207,10 +233,10 @@ export default function AskChat({
             {messages.length === 0 && (
               <div className="space-y-2.5">
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#1B2838]/70">
-                  Suggested questions
+                  {t(lang, 'chat.suggested')}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {SUGGESTED_QUESTIONS.map((q) => (
+                  {suggestedQuestions.map((q) => (
                     <button
                       key={q}
                       type="button"
@@ -243,24 +269,28 @@ export default function AskChat({
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       {msg.mode === 'basic' && (
                         <span className="inline-block border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#1B2838]/75">
-                          basic mode
+                          {t(lang, 'chat.basicMode')}
                         </span>
                       )}
-                      {supportsSpeechOutput && (
+                      {canSpeakCurrentLang && (
                         <button
                           type="button"
                           onClick={() => handleSpeak(msg.text, idx)}
                           aria-label={
                             speakingIndex === idx
-                              ? 'Stop reading answer'
-                              : 'Read answer aloud'
+                              ? t(lang, 'chat.stop')
+                              : t(lang, 'chat.listen')
                           }
                           className="inline-flex min-h-[32px] items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#5B2A66] hover:bg-slate-100"
                         >
                           <svg viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true">
                             <path d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM14.657 5.343a1 1 0 010 1.414A4.98 4.98 0 0116 10a4.98 4.98 0 01-1.343 3.243 1 1 0 11-1.414-1.414A2.98 2.98 0 0014 10a2.98 2.98 0 00-.757-1.829 1 1 0 010-1.414z" />
                           </svg>
-                          <span>{speakingIndex === idx ? 'Stop' : 'Listen'}</span>
+                          <span>
+                            {speakingIndex === idx
+                              ? t(lang, 'chat.stop')
+                              : t(lang, 'chat.listen')}
+                          </span>
                         </button>
                       )}
                     </div>
@@ -274,7 +304,7 @@ export default function AskChat({
                 <span className="h-2 w-2 animate-bounce rounded-full bg-[#5B2A66]" />
                 <span className="h-2 w-2 animate-bounce rounded-full bg-[#5B2A66]" />
                 <span className="h-2 w-2 animate-bounce rounded-full bg-[#5B2A66]" />
-                <span className="ml-1">Checking filings...</span>
+                <span className="ml-1">{t(lang, 'chat.checking')}</span>
               </div>
             )}
 
@@ -290,7 +320,7 @@ export default function AskChat({
                     onClick={() => sendQuestion(lastQuestion, { isRetry: true })}
                     className="mt-2 inline-flex min-h-[44px] items-center rounded-md bg-[#5B2A66] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#492152]"
                   >
-                    Retry
+                    {t(lang, 'app.retry')}
                   </button>
                 )}
               </div>
@@ -302,7 +332,7 @@ export default function AskChat({
             className="flex items-center gap-2 border-t border-slate-200 p-3"
           >
             <label htmlFor="ask-chat-input" className="sr-only">
-              Ask a question about this company
+              {t(lang, 'chat.placeholder')}
             </label>
             <input
               id="ask-chat-input"
@@ -311,7 +341,7 @@ export default function AskChat({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               disabled={loading}
-              placeholder={listening ? 'Listening...' : 'Ask about revenue, years, issues...'}
+              placeholder={listening ? t(lang, 'chat.listening') : t(lang, 'chat.placeholder')}
               className="min-h-[44px] min-w-0 flex-1 rounded-md border border-slate-300 px-3 text-sm text-[#1B2838] placeholder:text-slate-400"
             />
             {supportsSpeechInput && (
@@ -319,7 +349,7 @@ export default function AskChat({
                 type="button"
                 onClick={handleToggleMic}
                 disabled={loading}
-                aria-label={listening ? 'Stop voice input' : 'Ask by voice'}
+                aria-label={listening ? t(lang, 'chat.stop') : t(lang, 'chat.listening')}
                 aria-pressed={listening}
                 className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border px-2.5 text-xs font-semibold ${
                   listening
@@ -337,7 +367,7 @@ export default function AskChat({
               disabled={loading || !input.trim()}
               className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-[#5B2A66] px-4 text-sm font-semibold text-white hover:bg-[#492152] disabled:opacity-50"
             >
-              Ask
+              {t(lang, 'chat.askBtn')}
             </button>
           </form>
         </section>

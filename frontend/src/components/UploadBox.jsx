@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { analyzeFile } from '../api/client';
+import { t } from '../i18n';
 
 const MAX_FILE_SIZE_BYTES = 1024 * 1024; // 1 MB
 
@@ -9,6 +10,7 @@ export default function UploadBox({
   isAnalyzing = false,
   isCustomStory = false,
   error: externalError = '',
+  lang = 'en',
 }) {
   const inputRef = useRef(null);
   const [pastedJson, setPastedJson] = useState('');
@@ -27,9 +29,7 @@ export default function UploadBox({
 
   const submitParsedJson = async (rawText, label) => {
     if (!rawText || !rawText.trim()) {
-      setLocalError(
-        'The input is empty. Upload a .json file or paste a JSON object with "company" and "filings".'
-      );
+      setLocalError(t(lang, 'upload.errEmpty'));
       return;
     }
 
@@ -37,16 +37,12 @@ export default function UploadBox({
     try {
       parsed = JSON.parse(rawText);
     } catch {
-      setLocalError(
-        'Invalid JSON syntax. Check for missing quotes, commas, or brackets and try again.'
-      );
+      setLocalError(t(lang, 'upload.errSyntax'));
       return;
     }
 
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      setLocalError(
-        'Wrong JSON shape: the root value must be an object like { "company": "...", "filings": [...] }.'
-      );
+      setLocalError(t(lang, 'upload.errShape'));
       return;
     }
 
@@ -82,22 +78,20 @@ export default function UploadBox({
       file.type === '';
 
     if (!isJsonExt && !isJsonMime) {
-      setLocalError('Wrong file type. Please choose a .json file.');
+      setLocalError(t(lang, 'upload.errType'));
       resetFileInput();
       return;
     }
 
     if (file.size === 0) {
-      setLocalError('This file is empty. Please choose a JSON file with filings data.');
+      setLocalError(t(lang, 'upload.errEmpty'));
       resetFileInput();
       return;
     }
 
     if (file.size > MAX_FILE_SIZE_BYTES) {
       const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
-      setLocalError(
-        `File is too large (${sizeMB} MB). Maximum allowed size is 1 MB.`
-      );
+      setLocalError(t(lang, 'upload.errLarge', { size: sizeMB }));
       resetFileInput();
       return;
     }
@@ -136,16 +130,15 @@ export default function UploadBox({
           id="try-filings-heading"
           className="text-xl font-bold tracking-tight text-[#1B2838] sm:text-2xl"
         >
-          Try other filings
+          {t(lang, 'upload.heading')}
         </h2>
         <p className="mt-1 text-sm text-[#1B2838]/75">
-          Upload a `.json` file (max 1 MB) or paste filings JSON below. Uploaded
-          data is analyzed in memory and never saved.
+          {t(lang, 'upload.subtitle')}
         </p>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <label className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md bg-[#5B2A66] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#492152]">
-            <span>{busy ? 'Analyzing...' : 'Upload JSON file'}</span>
+            <span>{busy ? t(lang, 'upload.analyzing') : t(lang, 'upload.btn')}</span>
             <input
               ref={inputRef}
               type="file"
@@ -163,7 +156,7 @@ export default function UploadBox({
               disabled={busy}
               className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#1B2838] hover:bg-slate-50 disabled:opacity-50"
             >
-              Reset to sample company
+              {t(lang, 'upload.reset')}
             </button>
           )}
         </div>
@@ -173,7 +166,7 @@ export default function UploadBox({
             htmlFor="paste-filings-json"
             className="block text-sm font-semibold text-[#1B2838]"
           >
-            Or paste filings JSON
+            {t(lang, 'upload.pasteLabel')}
           </label>
           <textarea
             id="paste-filings-json"
@@ -189,13 +182,13 @@ export default function UploadBox({
             disabled={busy}
             className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#5B2A66] bg-white px-5 py-2.5 text-sm font-semibold text-[#5B2A66] hover:bg-[#5B2A66]/5 disabled:opacity-50"
           >
-            {busy ? 'Analyzing...' : 'Analyze pasted JSON'}
+            {busy ? t(lang, 'upload.analyzing') : t(lang, 'upload.pasteBtn')}
           </button>
         </form>
 
         {!displayError && !busy && analyzedLabel && (
           <p className="mt-4 text-sm font-medium text-[#5B2A66]">
-            Showing results from {analyzedLabel}.
+            {t(lang, 'upload.showing', { label: analyzedLabel })}
           </p>
         )}
 

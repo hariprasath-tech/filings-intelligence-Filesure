@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { t } from '../i18n';
 
-export default function SearchModal({ open, onClose, years = [], issues = [] }) {
+export default function SearchModal({ open, onClose, years = [], issues = [], lang = 'en' }) {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef(null);
@@ -124,7 +125,7 @@ export default function SearchModal({ open, onClose, years = [], issues = [] }) 
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search years, events, directors, problems..."
+            placeholder={t(lang, 'search.placeholder')}
             className="min-h-[44px] flex-1 bg-transparent text-sm text-[#1B2838] placeholder:text-slate-400 focus:outline-none"
           />
           <button
@@ -139,7 +140,7 @@ export default function SearchModal({ open, onClose, years = [], issues = [] }) 
         <div className="max-h-80 overflow-y-auto p-2">
           {results.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-[#1B2838]/75">
-              No results found for &ldquo;{query}&rdquo;.
+              {t(lang, 'search.noResults', { query })}
             </p>
           ) : (
             <ul role="listbox" className="space-y-1">

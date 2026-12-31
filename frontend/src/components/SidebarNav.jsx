@@ -1,10 +1,13 @@
+import { t } from '../i18n';
+
 const NAV_ITEMS = [
-  { id: 'overview', label: 'Overview', short: 'Overview' },
-  { id: 'problems', label: 'Problems', short: 'Problems' },
-  { id: 'financials', label: 'Financials', short: 'Money' },
-  { id: 'timeline', label: 'Timeline', short: 'Timeline' },
-  { id: 'directors-loans', label: 'Directors & Loans', short: 'Board' },
-  { id: 'upload', label: 'Upload', short: 'Upload' },
+  { id: 'overview', label: 'Overview', short: 'Overview', labelKey: 'nav.overview', shortKey: 'nav.overviewShort' },
+  { id: 'problems', label: 'Problems', short: 'Problems', labelKey: 'nav.problems', shortKey: 'nav.problemsShort' },
+  { id: 'financials', label: 'Financials', short: 'Money', labelKey: 'nav.financials', shortKey: 'nav.financialsShort' },
+  { id: 'timeline', label: 'Timeline', short: 'Timeline', labelKey: 'nav.timeline', shortKey: 'nav.timelineShort' },
+  { id: 'directors-loans', label: 'Directors & Loans', short: 'Board', labelKey: 'nav.directorsLoans', shortKey: 'nav.directorsLoansShort' },
+  { id: 'upload', label: 'Upload', short: 'Upload', labelKey: 'nav.upload', shortKey: 'nav.uploadShort' },
+  { id: 'settings', label: 'Settings', short: 'Settings', labelKey: 'nav.settings', shortKey: 'nav.settingsShort' },
 ];
 
 export { NAV_ITEMS };
@@ -14,6 +17,7 @@ export default function SidebarNav({
   onSelectSection,
   collapsed,
   onToggleCollapse,
+  lang = 'en',
 }) {
   return (
     <>
@@ -42,7 +46,7 @@ export default function SidebarNav({
               <button
                 type="button"
                 onClick={onToggleCollapse}
-                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                aria-label={collapsed ? t(lang, 'nav.expandSidebar') : t(lang, 'nav.collapseSidebar')}
                 aria-expanded={!collapsed}
                 className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-200 text-xs font-semibold text-[#1B2838] hover:bg-slate-50"
               >
@@ -53,13 +57,15 @@ export default function SidebarNav({
             <nav aria-label="Dashboard sections" className="mt-4 space-y-1">
               {NAV_ITEMS.map((item) => {
                 const isActive = activeSection === item.id;
+                const label = t(lang, item.labelKey);
+                const short = t(lang, item.shortKey);
                 return (
                   <a
                     key={item.id}
                     href={`#${item.id}`}
                     onClick={() => onSelectSection?.(item.id)}
                     aria-current={isActive ? 'location' : undefined}
-                    title={item.label}
+                    title={label}
                     className={`flex min-h-[44px] items-center rounded-md px-3 text-sm font-medium ${
                       isActive
                         ? 'bg-[#5B2A66] font-semibold text-white'
@@ -67,11 +73,11 @@ export default function SidebarNav({
                     }`}
                   >
                     <span className={collapsed ? 'sr-only' : 'truncate'}>
-                      {item.label}
+                      {label}
                     </span>
                     {collapsed && (
                       <span aria-hidden="true" className="mx-auto text-xs font-bold">
-                        {item.short.slice(0, 2)}
+                        {short.slice(0, 2)}
                       </span>
                     )}
                   </a>
@@ -82,7 +88,7 @@ export default function SidebarNav({
 
           {!collapsed && (
             <p className="border-t border-slate-200 pt-3 text-xs text-[#1B2838]/65">
-              FileSure · Public filings view
+              {t(lang, 'nav.sidebarFooter')}
             </p>
           )}
         </div>
@@ -108,7 +114,7 @@ export default function SidebarNav({
                     : 'text-[#1B2838] hover:bg-slate-100'
                 }`}
               >
-                {item.short}
+                {t(lang, item.shortKey)}
               </a>
             );
           })}

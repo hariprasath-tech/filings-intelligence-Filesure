@@ -1,12 +1,13 @@
 import { useState } from 'react';
+import { t } from '../i18n';
 
-function formatIndianAmount(valueInLakhs, unit = 'lakhs') {
+function formatIndianAmount(valueInLakhs, unit = 'lakhs', lang = 'en') {
   if (
     valueInLakhs === null ||
     valueInLakhs === undefined ||
     !Number.isFinite(Number(valueInLakhs))
   ) {
-    return 'Not available';
+    return t(lang, 'app.notAvailable');
   }
 
   const num = Number(valueInLakhs);
@@ -27,7 +28,7 @@ function formatIndianAmount(valueInLakhs, unit = 'lakhs') {
   return `${sign}₹${formatted} ${unit === 'lakhs' ? 'lakh' : unit}`;
 }
 
-function describeChange(entryA, entryB, field, label) {
+function describeChange(entryA, entryB, field, label, lang = 'en') {
   const fyA = entryA.financialYear || String(entryA.year);
   const fyB = entryB.financialYear || String(entryB.year);
 
@@ -37,10 +38,10 @@ function describeChange(entryA, entryB, field, label) {
       entryB.unreliable ? fyB : null,
     ]
       .filter(Boolean)
-      .join(' and ');
+      .join(' & ');
     return {
       isBlocked: true,
-      text: `${label} change not calculated because ${bad} is marked unreliable.`,
+      text: t(lang, 'compare.blockedUnreliable', { label, years: bad }),
     };
   }
 
@@ -52,36 +53,48 @@ function describeChange(entryA, entryB, field, label) {
       valB === null || valB === undefined ? fyB : null,
     ]
       .filter(Boolean)
-      .join(' and ');
+      .join(' & ');
     return {
       isBlocked: true,
-      text: `${label} change not calculated because ${missing} has no accounts figure.`,
+      text: t(lang, 'compare.blockedMissing', { label, years: missing }),
     };
   }
 
   const numA = Number(valA);
   const numB = Number(valB);
   const diff = numB - numA;
-  const diffStr = formatIndianAmount(Math.abs(diff), entryB.unit || 'lakhs');
+  const diffStr = formatIndianAmount(Math.abs(diff), entryB.unit || 'lakhs', lang);
 
   if (diff === 0) {
-    return { isBlocked: false, text: `${label} stayed the same (${fyA} to ${fyB}).` };
+    return { isBlocked: false, text: t(lang, 'compare.same', { label, fyA, fyB }) };
   }
   if (numA === 0) {
     return {
       isBlocked: false,
-      text: `${label} ${diff > 0 ? 'increased' : 'decreased'} by ${diffStr} from ${fyA} to ${fyB}.`,
+      text: t(lang, diff > 0 ? 'compare.grew' : 'compare.fell', {
+        label,
+        diff: diffStr,
+        pct: '—',
+        fyA,
+        fyB,
+      }),
     };
   }
 
   const pct = ((diff / Math.abs(numA)) * 100).toFixed(1);
   return {
     isBlocked: false,
-    text: `${label} ${diff > 0 ? 'grew' : 'fell'} by ${diffStr} (${diff > 0 ? '+' : ''}${pct}%) from ${fyA} to ${fyB}.`,
+    text: t(lang, diff > 0 ? 'compare.grew' : 'compare.fell', {
+      label,
+      diff: diffStr,
+      pct: `${diff > 0 ? '+' : ''}${pct}`,
+      fyA,
+      fyB,
+    }),
   };
 }
 
-export default function CompareYears({ years = [] }) {
+export default function CompareYears({ years = [], lang = 'en' }) {
   const sorted = [...(Array.isArray(years) ? years : [])]
     .filter((y) => y && y.year !== null && y.year !== undefined)
     .sort((a, b) => Number(a.year) - Number(b.year));
@@ -102,15 +115,14 @@ export default function CompareYears({ years = [] }) {
   const entryB =
     sorted.find((y) => String(y.year) === yearB) ?? sorted[sorted.length - 1];
 
-  const revChange = describeChange(entryA, entryB, 'revenue', 'Revenue');
-  const profChange = describeChange(entryA, entryB, 'profit', 'Profit');
+  const revChange = describeChange(entryA, entryB, 'revenue', t(lang, 'chart.revenue'), lang);
+  const profChange = describeChange(entryA, entryB, 'profit', t(lang, 'chart.profit'), lang);
 
   return (
     <div className="mt-8 border border-slate-200 bg-slate-50/70 p-5">
-      <h3 className="text-base font-bold text-[#1B2838]">Compare two years</h3>
+      <h3 className="text-base font-bold text-[#1B2838]">{t(lang, 'compare.heading')}</h3>
       <p className="mt-1 text-xs text-[#1B2838]/75">
-        Pick any two financial years. Missing or unreliable years are never used
-        in change calculations.
+        {t(lang, 'compare.subtitle')}
       </p>
 
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -119,7 +131,7 @@ export default function CompareYears({ years = [] }) {
             htmlFor="compare-year-a"
             className="block text-xs font-semibold uppercase tracking-wider text-[#1B2838]/80"
           >
-            From year
+            {t(lang, 'compare.from')}
           </label>
           <select
             id="compare-year-a"
@@ -130,14 +142,14 @@ export default function CompareYears({ years = [] }) {
             {sorted.map((y) => (
               <option key={y.year} value={String(y.year)}>
                 {y.financialYear || y.year}
-                {y.unreliable ? ' (Unreliable)' : y.revenue === null ? ' (Missing)' : ''}
+                {y.unreliable ? ` (${t(lang, 'chart.unreliable')})` : y.revenue === null ? ` (${t(lang, 'chart.noAccounts')})` : ''}
               </option>
             ))}
           </select>
           <p className="mt-2 text-xs text-[#1B2838]/85 tabular-nums">
-            Revenue: <span className="font-semibold">{formatIndianAmount(entryA.revenue, entryA.unit)}</span>
+            {t(lang, 'chart.revenue')}: <span className="font-semibold">{formatIndianAmount(entryA.revenue, entryA.unit, lang)}</span>
             {' · '}
-            Profit: <span className="font-semibold">{formatIndianAmount(entryA.profit, entryA.unit)}</span>
+            {t(lang, 'chart.profit')}: <span className="font-semibold">{formatIndianAmount(entryA.profit, entryA.unit, lang)}</span>
           </p>
         </div>
 
@@ -146,7 +158,7 @@ export default function CompareYears({ years = [] }) {
             htmlFor="compare-year-b"
             className="block text-xs font-semibold uppercase tracking-wider text-[#1B2838]/80"
           >
-            To year
+            {t(lang, 'compare.to')}
           </label>
           <select
             id="compare-year-b"
@@ -157,14 +169,14 @@ export default function CompareYears({ years = [] }) {
             {sorted.map((y) => (
               <option key={y.year} value={String(y.year)}>
                 {y.financialYear || y.year}
-                {y.unreliable ? ' (Unreliable)' : y.revenue === null ? ' (Missing)' : ''}
+                {y.unreliable ? ` (${t(lang, 'chart.unreliable')})` : y.revenue === null ? ` (${t(lang, 'chart.noAccounts')})` : ''}
               </option>
             ))}
           </select>
           <p className="mt-2 text-xs text-[#1B2838]/85 tabular-nums">
-            Revenue: <span className="font-semibold">{formatIndianAmount(entryB.revenue, entryB.unit)}</span>
+            {t(lang, 'chart.revenue')}: <span className="font-semibold">{formatIndianAmount(entryB.revenue, entryB.unit, lang)}</span>
             {' · '}
-            Profit: <span className="font-semibold">{formatIndianAmount(entryB.profit, entryB.unit)}</span>
+            {t(lang, 'chart.profit')}: <span className="font-semibold">{formatIndianAmount(entryB.profit, entryB.unit, lang)}</span>
           </p>
         </div>
       </div>

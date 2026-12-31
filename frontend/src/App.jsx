@@ -1,5 +1,32 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { analyzeFile, getStory } from './api/client';
+import { LANGUAGES, t } from './i18n';
+
+const STORAGE_KEYS = {
+  lang: 'filesure.lang',
+  theme: 'filesure.theme',
+  textSize: 'filesure.textSize',
+};
+
+function readSetting(key, fallback, allowed) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return fallback;
+    const raw = window.localStorage.getItem(key);
+    return allowed.includes(raw) ? raw : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeSetting(key, value) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(key, value);
+    }
+  } catch {
+    // Ignore storage failures in private browsing or restricted contexts
+  }
+}
 
 function PackagingIllustration() {
   return (
@@ -88,6 +115,7 @@ import IssueList from './components/IssueList';
 import OverviewCards from './components/OverviewCards';
 import RawVsStory from './components/RawVsStory';
 import SearchModal from './components/SearchModal';
+import SettingsPanel from './components/SettingsPanel';
 import SidebarNav, { NAV_ITEMS } from './components/SidebarNav';
 import StateMessage from './components/StateMessage';
 import Timeline from './components/Timeline';
@@ -109,7 +137,27 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [shareNote, setShareNote] = useState('');
+  const [lang, setLang] = useState(() =>
+    readSetting(STORAGE_KEYS.lang, 'en', LANGUAGES.map((l) => l.id))
+  );
+  const [theme, setTheme] = useState(() =>
+    readSetting(STORAGE_KEYS.theme, 'light', ['light', 'dark'])
+  );
+  const [textSize, setTextSize] = useState(() =>
+    readSetting(STORAGE_KEYS.textSize, 'normal', ['normal', 'large'])
+  );
   const spotlightRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.textSize = textSize;
+    }
+    writeSetting(STORAGE_KEYS.lang, lang);
+    writeSetting(STORAGE_KEYS.theme, theme);
+    writeSetting(STORAGE_KEYS.textSize, textSize);
+  }, [lang, theme, textSize]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -168,9 +216,7 @@ export default function App() {
     };
 
     if (isCustomStory) {
-      showTemporaryNote(
-        'Share link is for the sample company only — uploaded filings stay on your device.'
-      );
+      showTemporaryNote(t(lang, 'app.shareUploadedOnly'));
       return;
     }
 
@@ -180,11 +226,11 @@ export default function App() {
       if (navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
       }
-      showTemporaryNote('Copied sample company link.');
+      showTemporaryNote(t(lang, 'app.copiedLink'));
     } catch {
-      showTemporaryNote(`Share URL: ${url}`);
+      showTemporaryNote(t(lang, 'app.shareUrl', { url }));
     }
-  }, [isCustomStory]);
+  }, [isCustomStory, lang]);
 
   const loadStory = useCallback(async () => {
     setLoading(true);
@@ -268,6 +314,41 @@ export default function App() {
         }))
     );
 
+  const reliableYearsForHero = (story?.years || []).filter(
+    (y) => !y.unreliable && y.revenue !== null
+  );
+  const latestReliableForHero =
+    reliableYearsForHero[reliableYearsForHero.length - 1] ?? null;
+
+  const heroSummaryText = (() => {
+    if (!story?.summary) return '';
+    if (lang === 'en' || !latestReliableForHero) {
+      return `${story.summary.split('. ')[0]}.`;
+    }
+    const prof = latestReliableForHero.profit;
+    const profitText =
+      prof === null
+        ? t(lang, 'app.notAvailable')
+        : prof > 0
+          ? t(lang, 'app.summaryProfitable', {
+              profit: prof,
+              unit: latestReliableForHero.unit || 'lakhs',
+            })
+          : prof < 0
+            ? t(lang, 'app.summaryLoss', {
+                profit: prof,
+                unit: latestReliableForHero.unit || 'lakhs',
+              })
+            : t(lang, 'app.summaryBreakEven');
+    return t(lang, 'app.summarySentence', {
+      fy: latestReliableForHero.financialYear || String(latestReliableForHero.year),
+      company: story.company?.name || '',
+      revenue: latestReliableForHero.revenue,
+      unit: latestReliableForHero.unit || 'lakhs',
+      profitText,
+    });
+  })();
+
   return (
     <div className="relative min-h-screen bg-white text-[#1B2838] antialiased md:flex">
       {/* Faint purple plus-mark grid, cursor spotlight, and drifting ambient blobs */}
@@ -294,6 +375,7 @@ export default function App() {
         onSelectSection={setActiveSection}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+        lang={lang}
       />
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
@@ -314,7 +396,7 @@ export default function App() {
               </a>
               {story?.isSnapshot && !isCustomStory && (
                 <span className="rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-medium text-[#1B2838]/80">
-                  Saved copy
+                  {t(lang, 'app.savedCopy')}
                 </span>
               )}
             </div>
@@ -325,7 +407,7 @@ export default function App() {
                 onClick={() => setSearchOpen(true)}
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-[#1B2838]/80 hover:border-[#5B2A66]"
               >
-                <span>Search filings...</span>
+                <span>{t(lang, 'app.searchBtn')}</span>
                 <kbd className="hidden rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#1B2838]/70 sm:inline">
                   Ctrl+K
                 </kbd>
@@ -339,7 +421,7 @@ export default function App() {
                   aria-haspopup="menu"
                   className="inline-flex min-h-[44px] items-center rounded-lg border border-[#5B2A66] bg-white px-3.5 text-xs font-semibold text-[#5B2A66] hover:bg-[#5B2A66]/5"
                 >
-                  Tools ▾
+                  {t(lang, 'app.toolsBtn')} ▾
                 </button>
 
                 {toolsOpen && (
@@ -353,7 +435,7 @@ export default function App() {
                       onClick={() => setToolsOpen(false)}
                       className="flex min-h-[44px] items-center rounded-lg px-3 text-sm text-[#1B2838] hover:bg-slate-50"
                     >
-                      Compare years
+                      {t(lang, 'tools.compare')}
                     </a>
                     <a
                       role="menuitem"
@@ -361,7 +443,7 @@ export default function App() {
                       onClick={() => setToolsOpen(false)}
                       className="flex min-h-[44px] items-center rounded-lg px-3 text-sm text-[#1B2838] hover:bg-slate-50"
                     >
-                      Upload JSON
+                      {t(lang, 'tools.upload')}
                     </a>
                     <button
                       type="button"
@@ -372,7 +454,7 @@ export default function App() {
                       }}
                       className="flex min-h-[44px] w-full items-center rounded-lg px-3 text-left text-sm text-[#1B2838] hover:bg-slate-50"
                     >
-                      Print / Save PDF
+                      {t(lang, 'tools.print')}
                     </button>
                     <button
                       type="button"
@@ -383,7 +465,7 @@ export default function App() {
                       }}
                       className="flex min-h-[44px] w-full items-center rounded-lg px-3 text-left text-sm text-[#1B2838] hover:bg-slate-50"
                     >
-                      Copy share link
+                      {t(lang, 'tools.share')}
                     </button>
                   </div>
                 )}
@@ -397,28 +479,31 @@ export default function App() {
           {loading && (
             <StateMessage
               type="loading"
-              title="Loading company story"
-              message="Reading MCA filings and checking figures..."
+              title={t(lang, 'app.loadingTitle')}
+              message={t(lang, 'app.loadingMsg')}
+              lang={lang}
             />
           )}
 
           {!loading && error && (
             <StateMessage
               type="error"
-              title="Could not load company story"
+              title={t(lang, 'app.errorTitle')}
               message={error}
-              actionLabel="Retry"
+              actionLabel={t(lang, 'app.retry')}
               onAction={loadStory}
+              lang={lang}
             />
           )}
 
           {isStoryEmpty && (
             <StateMessage
               type="empty"
-              title="No filings found"
-              message="This filing has no yearly figures or events to display."
-              actionLabel="Retry"
+              title={t(lang, 'app.emptyTitle')}
+              message={t(lang, 'app.emptyMsg')}
+              actionLabel={t(lang, 'app.retry')}
               onAction={loadStory}
+              lang={lang}
             />
           )}
 
@@ -429,7 +514,7 @@ export default function App() {
                   <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
                     <div className="max-w-[70ch]">
                       <p className="text-xs font-semibold uppercase tracking-wider text-white/85 print:text-[#5B2A66]">
-                        A company&apos;s story
+                        {t(lang, 'app.eyebrow')}
                       </p>
 
                       <h1 className="mt-2 break-words text-2xl font-bold tracking-tight text-white sm:text-4xl print:text-[#1B2838]">
@@ -438,18 +523,18 @@ export default function App() {
 
                       <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm text-white/90 tabular-nums print:text-[#1B2838]">
                         <div>
-                          <dt className="inline font-semibold">CIN: </dt>
-                          <dd className="inline">{story.company?.cin || 'Not available'}</dd>
+                          <dt className="inline font-semibold">{t(lang, 'app.cinLabel')}: </dt>
+                          <dd className="inline">{story.company?.cin || t(lang, 'app.notAvailable')}</dd>
                         </div>
                         <div>
-                          <dt className="inline font-semibold">Status: </dt>
-                          <dd className="inline">{story.company?.status || 'Not available'}</dd>
+                          <dt className="inline font-semibold">{t(lang, 'app.statusLabel')}: </dt>
+                          <dd className="inline">{story.company?.status || t(lang, 'app.notAvailable')}</dd>
                         </div>
                       </dl>
 
-                      {story.summary && (
+                      {heroSummaryText && (
                         <p className="mt-4 text-base leading-relaxed text-white/95 print:text-[#1B2838]">
-                          {story.summary.split('. ')[0]}.
+                          {heroSummaryText}
                         </p>
                       )}
 
@@ -458,14 +543,14 @@ export default function App() {
                           href="#problems"
                           className="inline-flex min-h-[44px] items-center rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-[#5B2A66] shadow-xs hover:bg-slate-100"
                         >
-                          See the problems ({story.issues?.length || 0})
+                          {t(lang, 'app.seeProblems', { count: story.issues?.length || 0 })}
                         </a>
                         <button
                           type="button"
                           onClick={() => window.print()}
                           className="inline-flex min-h-[44px] items-center rounded-lg border border-white/50 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20"
                         >
-                          Print / Save PDF
+                          {t(lang, 'app.printBtn')}
                         </button>
                       </div>
                     </div>
@@ -485,9 +570,9 @@ export default function App() {
                   </p>
                 )}
 
-                <OverviewCards years={story.years} issues={story.issues} />
+                <OverviewCards years={story.years} issues={story.issues} lang={lang} />
                 <div className="mt-6">
-                  <ExplorePanel story={story} />
+                  <ExplorePanel story={story} lang={lang} />
                 </div>
               </section>
 
@@ -495,12 +580,18 @@ export default function App() {
                 id="problems"
                 className="scroll-mt-6 rounded-2xl bg-[#F7F2FA] p-5 sm:p-8 print:bg-white print:p-0"
               >
-                <IssueList issues={story.issues} notes={story.notes} />
+                <IssueList
+                  issues={story.issues}
+                  notes={story.notes}
+                  rawFilings={story.rawFilings}
+                  lang={lang}
+                />
                 <div className="mt-10">
                   <RawVsStory
                     rawFilings={story.rawFilings}
                     years={story.years}
                     issues={story.issues}
+                    lang={lang}
                   />
                 </div>
               </RevealSection>
@@ -509,14 +600,14 @@ export default function App() {
                 <Suspense
                   fallback={
                     <div className="border border-slate-200 p-6 text-sm text-[#1B2838]/75">
-                      Loading financial chart...
+                      {t(lang, 'app.chartLoading')}
                     </div>
                   }
                 >
-                  <FinancialChart years={story.years} />
+                  <FinancialChart years={story.years} lang={lang} />
                 </Suspense>
                 <div id="compare-years" className="scroll-mt-6">
-                  <CompareYears years={story.years} />
+                  <CompareYears years={story.years} lang={lang} />
                 </div>
               </RevealSection>
 
@@ -524,7 +615,7 @@ export default function App() {
                 id="timeline"
                 className="scroll-mt-6 rounded-2xl bg-[#F7F2FA] p-5 sm:p-8 print:bg-white print:p-0"
               >
-                <Timeline years={story.years} />
+                <Timeline years={story.years} rawFilings={story.rawFilings} lang={lang} />
               </RevealSection>
 
               <section
@@ -537,15 +628,14 @@ export default function App() {
                     id="directors-loans-heading"
                     className="text-xl font-bold tracking-tight text-[#1B2838] sm:text-2xl"
                   >
-                    Directors &amp; Loans
+                    {t(lang, 'directors.heading')}
                   </h2>
                   <p className="mt-1 text-sm text-[#1B2838]/75">
-                    Board changes, share allotments, and loan filings recorded in
-                    the dataset.
+                    {t(lang, 'directors.subtitle')}
                   </p>
                   {boardAndLoanItems.length === 0 ? (
                     <p className="mt-4 text-sm text-[#1B2838]/75">
-                      No director or loan filings recorded.
+                      {t(lang, 'directors.empty')}
                     </p>
                   ) : (
                     <ul className="mt-5 divide-y divide-slate-200 border-y border-slate-200">
@@ -572,8 +662,24 @@ export default function App() {
                   isAnalyzing={analyzing}
                   isCustomStory={isCustomStory}
                   error={uploadError}
+                  lang={lang}
                 />
               </div>
+
+              <section
+                id="settings"
+                aria-label={t(lang, 'settings.heading')}
+                className="scroll-mt-6 rounded-2xl bg-white p-2 sm:p-4 print:hidden"
+              >
+                <SettingsPanel
+                  lang={lang}
+                  onChangeLang={setLang}
+                  theme={theme}
+                  onChangeTheme={setTheme}
+                  textSize={textSize}
+                  onChangeTextSize={setTextSize}
+                />
+              </section>
             </main>
           )}
 
@@ -594,38 +700,38 @@ export default function App() {
                   />
                 </a>
                 <p className="mt-3 text-xs leading-relaxed text-slate-400">
-                  Take-home demo: a company&apos;s story
+                  {t(lang, 'footer.tagline')}
                 </p>
               </div>
 
               <div>
                 <p className="inline-block border-b-2 border-[#A862B8] pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white">
-                  This page
+                  {t(lang, 'footer.colPage')}
                 </p>
                 <ul className="mt-3 space-y-2.5 text-slate-300">
                   <li>
                     <a href="#overview" className="hover:text-white">
-                      Overview
+                      {t(lang, 'nav.overview')}
                     </a>
                   </li>
                   <li>
                     <a href="#problems" className="hover:text-white">
-                      Problems
+                      {t(lang, 'nav.problems')}
                     </a>
                   </li>
                   <li>
                     <a href="#financials" className="hover:text-white">
-                      Financials
+                      {t(lang, 'nav.financials')}
                     </a>
                   </li>
                   <li>
                     <a href="#timeline" className="hover:text-white">
-                      Timeline
+                      {t(lang, 'nav.timeline')}
                     </a>
                   </li>
                   <li>
                     <a href="#directors-loans" className="hover:text-white">
-                      Directors &amp; Loans
+                      {t(lang, 'nav.directorsLoans')}
                     </a>
                   </li>
                 </ul>
@@ -633,17 +739,17 @@ export default function App() {
 
               <div>
                 <p className="inline-block border-b-2 border-[#A862B8] pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white">
-                  Tools
+                  {t(lang, 'footer.colTools')}
                 </p>
                 <ul className="mt-3 space-y-2.5 text-slate-300">
                   <li>
                     <a href="#compare-years" className="hover:text-white">
-                      Compare years
+                      {t(lang, 'tools.compare')}
                     </a>
                   </li>
                   <li>
                     <a href="#upload" className="hover:text-white">
-                      Upload JSON
+                      {t(lang, 'tools.upload')}
                     </a>
                   </li>
                   <li>
@@ -652,7 +758,7 @@ export default function App() {
                       onClick={() => setSearchOpen(true)}
                       className="text-left hover:text-white"
                     >
-                      Search (Ctrl+K)
+                      {t(lang, 'app.searchBtn')} (Ctrl+K)
                     </button>
                   </li>
                   <li>
@@ -661,7 +767,7 @@ export default function App() {
                       onClick={() => window.print()}
                       className="text-left hover:text-white"
                     >
-                      Print / Save PDF
+                      {t(lang, 'tools.print')}
                     </button>
                   </li>
                   <li>
@@ -670,7 +776,7 @@ export default function App() {
                       onClick={() => setChatOpen(true)}
                       className="text-left hover:text-white"
                     >
-                      Ask about this company
+                      {t(lang, 'chat.button')}
                     </button>
                   </li>
                 </ul>
@@ -678,7 +784,7 @@ export default function App() {
 
               <div>
                 <p className="inline-block border-b-2 border-[#A862B8] pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white">
-                  Project
+                  {t(lang, 'footer.colProject')}
                 </p>
                 <ul className="mt-3 space-y-2.5 text-slate-300">
                   <li>
@@ -688,7 +794,7 @@ export default function App() {
                       rel="noopener noreferrer"
                       className="hover:text-white"
                     >
-                      GitHub repository
+                      {t(lang, 'footer.github')}
                     </a>
                   </li>
                   <li>
@@ -698,7 +804,7 @@ export default function App() {
                       rel="noopener noreferrer"
                       className="hover:text-white"
                     >
-                      Hosted on Render
+                      {t(lang, 'footer.render')}
                     </a>
                   </li>
                   <li>
@@ -708,7 +814,7 @@ export default function App() {
                       rel="noopener noreferrer"
                       className="hover:text-white"
                     >
-                      MongoDB Atlas
+                      {t(lang, 'footer.mongo')}
                     </a>
                   </li>
                   <li>
@@ -718,7 +824,7 @@ export default function App() {
                       rel="noopener noreferrer"
                       className="hover:text-white"
                     >
-                      Visit filesure.in
+                      {t(lang, 'footer.filesure')}
                     </a>
                   </li>
                 </ul>
@@ -734,15 +840,13 @@ export default function App() {
                 i
               </span>
               <p>
-                This is a take-home demo. Tarangini Packaging Private Limited
-                and every figure are made up. It is not FileSure&apos;s official
-                product.
+                {t(lang, 'footer.disclaimer')}
               </p>
             </div>
 
             <div className="border-t border-slate-800 pt-5 text-[11px] text-slate-400">
               <p className="font-medium text-white">
-                Built by Hari Prasath as a take-home project.
+                {t(lang, 'footer.bottom')}
               </p>
             </div>
           </div>
@@ -756,12 +860,14 @@ export default function App() {
             onClose={() => setSearchOpen(false)}
             years={story.years}
             issues={story.issues}
+            lang={lang}
           />
           <AskChat
             companyName={story.company?.name}
             uploadedPayload={uploadedPayload}
             open={chatOpen}
             onOpenChange={setChatOpen}
+            lang={lang}
           />
         </>
       )}

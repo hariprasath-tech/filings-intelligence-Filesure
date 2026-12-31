@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { t } from '../i18n';
 import {
   Area,
   AreaChart,
@@ -17,25 +18,25 @@ import {
 } from 'recharts';
 
 const CHART_TYPES = [
-  { id: 'bar', label: 'Bar' },
-  { id: 'line', label: 'Line' },
-  { id: 'area', label: 'Area' },
-  { id: 'table', label: 'Table' },
+  { id: 'bar', key: 'chart.bar' },
+  { id: 'line', key: 'chart.line' },
+  { id: 'area', key: 'chart.area' },
+  { id: 'table', key: 'chart.table' },
 ];
 
 const METRICS = [
-  { id: 'both', label: 'Both' },
-  { id: 'revenue', label: 'Revenue' },
-  { id: 'profit', label: 'Profit' },
+  { id: 'both', key: 'chart.both' },
+  { id: 'revenue', key: 'chart.revenue' },
+  { id: 'profit', key: 'chart.profit' },
 ];
 
-export function formatIndianAmount(valueInLakhs, unit = 'lakhs') {
+export function formatIndianAmount(valueInLakhs, unit = 'lakhs', lang = 'en') {
   if (
     valueInLakhs === null ||
     valueInLakhs === undefined ||
     !Number.isFinite(Number(valueInLakhs))
   ) {
-    return 'Not available';
+    return t(lang, 'app.notAvailable');
   }
 
   const num = Number(valueInLakhs);
@@ -76,7 +77,7 @@ function toChartNumber(value) {
   return Number.isFinite(num) ? num : null;
 }
 
-function CustomTooltip({ active, payload, label, metric = 'both' }) {
+function CustomTooltip({ active, payload, label, metric = 'both', lang = 'en' }) {
   if (!active || !payload || payload.length === 0) {
     return null;
   }
@@ -89,25 +90,25 @@ function CustomTooltip({ active, payload, label, metric = 'both' }) {
       <p className="font-semibold">
         {row?.financialYear || label}
         {row?.unreliable
-          ? ' · Unreliable'
+          ? ` · ${t(lang, 'chart.unreliable')}`
           : row?.revenue === null && row?.profit === null
-            ? ' · No accounts filed'
+            ? ` · ${t(lang, 'chart.noAccounts')}`
             : ''}
       </p>
       <div className="mt-1.5 space-y-1 tabular-nums">
         {(metric === 'both' || metric === 'revenue') && (
           <p>
-            Revenue:{' '}
+            {t(lang, 'chart.revenue')}:{' '}
             <span className="font-semibold">
-              {formatIndianAmount(row?.revenue, row?.unit)}
+              {formatIndianAmount(row?.revenue, row?.unit, lang)}
             </span>
           </p>
         )}
         {(metric === 'both' || metric === 'profit') && (
           <p>
-            {isLoss ? 'Loss' : 'Profit'}:{' '}
+            {isLoss ? t(lang, 'chart.loss') : t(lang, 'chart.profit')}:{' '}
             <span className="font-semibold">
-              {formatIndianAmount(row?.profit, row?.unit)}
+              {formatIndianAmount(row?.profit, row?.unit, lang)}
             </span>
           </p>
         )}
@@ -121,7 +122,7 @@ function CustomTooltip({ active, payload, label, metric = 'both' }) {
   );
 }
 
-export default function FinancialChart({ years = [] }) {
+export default function FinancialChart({ years = [], lang = 'en' }) {
   const [chartType, setChartType] = useState('bar');
   const [metric, setMetric] = useState('both');
 
@@ -213,7 +214,7 @@ export default function FinancialChart({ years = [] }) {
         />
         <ReferenceLine y={0} stroke="#1B2838" strokeWidth={1.25} />
         <Tooltip
-          content={<CustomTooltip metric={metric} />}
+          content={<CustomTooltip metric={metric} lang={lang} />}
           cursor={{ fill: 'rgba(91, 42, 102, 0.06)' }}
         />
         <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
@@ -381,24 +382,23 @@ export default function FinancialChart({ years = [] }) {
           id="financials-heading"
           className="text-xl font-bold tracking-tight text-[#1B2838] sm:text-2xl"
         >
-          Revenue and profit by year
+          {t(lang, 'chart.heading')}
         </h2>
         <p className="mt-1 text-sm text-[#1B2838]/75">
-          All figures converted to ₹ lakh for one consistent scale. Losses go
-          below zero; missing years stay blank.
+          {t(lang, 'chart.subtitle')}
         </p>
       </div>
 
       {/* Controls: Chart type + Metric switches */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chart view">
-          {CHART_TYPES.map((t) => {
-            const active = chartType === t.id;
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t(lang, 'chart.heading')}>
+          {CHART_TYPES.map((ct) => {
+            const active = chartType === ct.id;
             return (
               <button
-                key={t.id}
+                key={ct.id}
                 type="button"
-                onClick={() => setChartType(t.id)}
+                onClick={() => setChartType(ct.id)}
                 aria-pressed={active}
                 className={`inline-flex min-h-[44px] items-center rounded-lg border px-3.5 text-xs font-semibold ${
                   active
@@ -406,13 +406,13 @@ export default function FinancialChart({ years = [] }) {
                     : 'border-slate-300 bg-white text-[#1B2838] hover:bg-slate-50'
                 }`}
               >
-                {t.label}
+                {t(lang, ct.key)}
               </button>
             );
           })}
         </div>
 
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Metric filter">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t(lang, 'chart.heading')}>
           {METRICS.map((m) => {
             const active = metric === m.id;
             return (
@@ -427,7 +427,7 @@ export default function FinancialChart({ years = [] }) {
                     : 'border-slate-300 bg-white text-[#1B2838] hover:bg-slate-50'
                 }`}
               >
-                {m.label}
+                {t(lang, m.key)}
               </button>
             );
           })}
@@ -442,7 +442,7 @@ export default function FinancialChart({ years = [] }) {
               key={`miss-${fy}`}
               className="inline-flex items-center rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 font-medium text-[#1B2838] tabular-nums"
             >
-              {fy}: No accounts filed
+              {t(lang, 'chart.missingChip', { fy })}
             </span>
           ))}
           {unreliableYears.map((fy) => (
@@ -450,7 +450,7 @@ export default function FinancialChart({ years = [] }) {
               key={`unrel-${fy}`}
               className="inline-flex items-center rounded-md border border-[#8A4B08]/35 bg-[#8A4B08]/10 px-2.5 py-1 font-semibold text-[#8A4B08] tabular-nums"
             >
-              {fy}: Unreliable (separate marker, not connected)
+              {t(lang, 'chart.unreliableChip', { fy })}
             </span>
           ))}
         </div>
@@ -458,7 +458,7 @@ export default function FinancialChart({ years = [] }) {
 
       {data.length === 0 ? (
         <p className="mt-6 text-sm text-[#1B2838]/75">
-          No yearly financial figures are available.
+          {t(lang, 'app.emptyMsg')}
         </p>
       ) : (
         <div className="mt-5 space-y-8">
@@ -479,10 +479,10 @@ export default function FinancialChart({ years = [] }) {
             <table className="w-full min-w-[540px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-[#1B2838]/75">
-                  <th className="py-3 pr-4">Financial year</th>
-                  {showRevenue && <th className="py-3 pr-4">Revenue</th>}
-                  {showProfit && <th className="py-3 pr-4">Profit / Loss</th>}
-                  <th className="py-3 pr-4">Note</th>
+                  <th className="py-3 pr-4">{t(lang, 'chart.colFy')}</th>
+                  {showRevenue && <th className="py-3 pr-4">{t(lang, 'chart.colRev')}</th>}
+                  {showProfit && <th className="py-3 pr-4">{t(lang, 'chart.colProf')}</th>}
+                  <th className="py-3 pr-4">{t(lang, 'chart.colNote')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 tabular-nums">
@@ -495,17 +495,17 @@ export default function FinancialChart({ years = [] }) {
                       </td>
                       {showRevenue && (
                         <td className="py-3 pr-4 text-[#1B2838]">
-                          {formatIndianAmount(row.revenue, row.unit)}
+                          {formatIndianAmount(row.revenue, row.unit, lang)}
                         </td>
                       )}
                       {showProfit && (
                         <td className="py-3 pr-4 text-[#1B2838]">
                           {row.profit === null ? (
-                            'Not available'
+                            t(lang, 'app.notAvailable')
                           ) : (
                             <span>
-                              {formatIndianAmount(row.profit, row.unit)}
-                              {isLoss ? ' (Loss)' : ''}
+                              {formatIndianAmount(row.profit, row.unit, lang)}
+                              {isLoss ? ` (${t(lang, 'chart.loss')})` : ''}
                             </span>
                           )}
                         </td>
@@ -513,15 +513,15 @@ export default function FinancialChart({ years = [] }) {
                       <td className="py-3 pr-4 text-xs text-[#1B2838]/75">
                         {row.unreliable ? (
                           <span className="font-semibold text-[#8A4B08]">
-                            Unreliable
+                            {t(lang, 'chart.unreliable')}
                           </span>
                         ) : row.isMissing ? (
-                          'No accounts filed'
+                          t(lang, 'chart.noAccounts')
                         ) : row.originalUnit &&
                           row.originalUnit.toLowerCase() !== 'lakhs' ? (
-                          `Original: ${row.originalRevenue} ${row.originalUnit}`
+                          `${t(lang, 'problems.original', { val: `${row.originalRevenue} ${row.originalUnit}` })}`
                         ) : (
-                          row.source?.label || 'Verified'
+                          row.source?.label || t(lang, 'chart.verified')
                         )}
                       </td>
                     </tr>
