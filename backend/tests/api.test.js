@@ -95,4 +95,65 @@ describe('Backend API routes & error handling', () => {
     expect(res.body.years[0].year).toBe(2000);
     expect(res.body.years[24].year).toBe(2024);
   });
+
+  it('POST /api/ask rejects empty or >500-char questions and invalid payloads with 400', async () => {
+    const emptyQ = await request(app).post('/api/ask').send({ question: '   ' });
+    expect(emptyQ.status).toBe(400);
+
+    const longQ = await request(app)
+      .post('/api/ask')
+      .send({ question: 'a'.repeat(501) });
+    expect(longQ.status).toBe(400);
+
+    const badPayload = await request(app)
+      .post('/api/ask')
+      .send({ question: 'What is revenue?', payload: { company: '', filings: [] } });
+    expect(badPayload.status).toBe(400);
+  });
+
+  it('POST /api/ask answers from payload in basic mode, flags unreliable years, and reports missing facts', async () => {
+    const samplePayload = {
+      company: 'Test Packaging Pvt Ltd',
+      filings: [
+        {
+          id: 'T1',
+          form: 'Accounts',
+          filed: '2023-10-29',
+          financial_year: '2022-23',
+          unit: 'lakhs',
+          revenue: 638,
+          profit: 54,
+        },
+        {
+          id: 'T2',
+          form: 'Accounts',
+          filed: '2024-10-30',
+          financial_year: '2023-24',
+          unit: 'lakhs',
+          revenue: 8.91,
+          profit: 0.77,
+        },
+      ],
+    };
+
+    const resRev = await request(app)
+      .post('/api/ask')
+      .send({ question: 'What is the latest reliable revenue?', payload: samplePayload });
+    expect(resRev.status).toBe(200);
+    expect(resRev.body.mode).toBe('basic');
+    expect(resRev.body.answer).toMatch(/2022-23/);
+    expect(resRev.body.answer).toMatch(/638/);
+
+    const resUnreliable = await request(app)
+      .post('/api/ask')
+      .send({ question: 'What happened in 2023-24?', payload: samplePayload });
+    expect(resUnreliable.status).toBe(200);
+    expect(resUnreliable.body.answer).toMatch(/unreliable/i);
+
+    const resMissing = await request(app)
+      .post('/api/ask')
+      .send({ question: 'What is the employee count?', payload: samplePayload });
+    expect(resMissing.status).toBe(200);
+    expect(resMissing.body.answer).toMatch(/not in the filings/i);
+  });
 });

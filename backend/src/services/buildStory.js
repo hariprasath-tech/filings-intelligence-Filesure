@@ -223,5 +223,6 @@ export function buildStory(payload) {
     },
     years,
     issues,
+    rawFilings,
   };
 }

@@ -91,6 +91,7 @@ function normalizeStory(data, { isSnapshot = false } = {}) {
     summary,
     years,
     issues,
+    rawFilings: Array.isArray(data.rawFilings) ? data.rawFilings : [],
   };
 }
 
@@ -215,4 +216,29 @@ export async function analyzeFile(json) {
   });
 
   return normalizeStory(data, { isSnapshot: false });
+}
+
+/**
+ * Asks a question about the current company (or uploaded filings payload) via POST /api/ask.
+ * Returns { answer, mode }.
+ */
+export async function askCompany(question, payload = null) {
+  const trimmed = typeof question === 'string' ? question.trim() : '';
+  if (!trimmed) {
+    throw new Error('Please type a question first.');
+  }
+  if (trimmed.length > 500) {
+    throw new Error('Question is too long (maximum 500 characters).');
+  }
+
+  const body = payload ? { question: trimmed, payload } : { question: trimmed };
+  const data = await requestJson('/api/ask', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+
+  return {
+    answer: typeof data?.answer === 'string' ? data.answer : 'No answer returned.',
+    mode: data?.mode === 'ai' ? 'ai' : 'basic',
+  };
 }

@@ -1,3 +1,64 @@
+import { useEffect, useState } from 'react';
+
+function useCountUp(target, durationMs = 600) {
+  const numericTarget =
+    target !== null && target !== undefined && Number.isFinite(Number(target))
+      ? Number(target)
+      : null;
+
+  const [displayValue, setDisplayValue] = useState(numericTarget);
+
+  useEffect(() => {
+    if (numericTarget === null) {
+      setDisplayValue(null);
+      return undefined;
+    }
+
+    const isTestMode =
+      typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test';
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isPrinting =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('print').matches;
+
+    if (
+      isTestMode ||
+      prefersReduced ||
+      isPrinting ||
+      typeof window === 'undefined' ||
+      typeof window.requestAnimationFrame !== 'function'
+    ) {
+      setDisplayValue(numericTarget);
+      return undefined;
+    }
+
+    let rafId;
+    const start = performance.now();
+    const decimals = (String(numericTarget).split('.')[1] || '').length;
+
+    const tick = (now) => {
+      const progress = Math.min((now - start) / durationMs, 1);
+      const eased = 1 - (1 - progress) ** 3;
+      const current = numericTarget * eased;
+      setDisplayValue(
+        progress < 1 ? Number(current.toFixed(decimals)) : numericTarget
+      );
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [numericTarget, durationMs]);
+
+  return displayValue;
+}
+
 function formatIndianAmount(valueInLakhs, unit = 'lakhs') {
   if (
     valueInLakhs === null ||
@@ -78,6 +139,10 @@ export default function OverviewCards({ years = [], issues = [] }) {
     : 'Not available';
 
   const issueCount = Array.isArray(issues) ? issues.length : 0;
+  const animatedRevenue = useCountUp(latestReliable?.revenue ?? null);
+  const animatedProfit = useCountUp(latestReliable?.profit ?? null);
+  const animatedIssues = useCountUp(issueCount);
+
   const isLoss =
     latestReliable?.profit !== null &&
     latestReliable?.profit !== undefined &&
@@ -94,19 +159,19 @@ export default function OverviewCards({ years = [], issues = [] }) {
   const cards = [
     {
       title: `Latest reliable revenue · ${reliableFy}`,
-      value: formatIndianAmount(latestReliable?.revenue, latestReliable?.unit),
+      value: formatIndianAmount(animatedRevenue, latestReliable?.unit),
       note: getComparisonNote(latestReliable, previousYear, 'revenue'),
       isAmber: Boolean(previousYear?.unreliable),
     },
     {
       title: `Latest reliable ${isLoss ? 'loss' : 'profit'} · ${reliableFy}`,
-      value: formatIndianAmount(latestReliable?.profit, latestReliable?.unit),
+      value: formatIndianAmount(animatedProfit, latestReliable?.unit),
       note: getComparisonNote(latestReliable, previousYear, 'profit'),
       isAmber: Boolean(previousYear?.unreliable),
     },
     {
       title: `Data problems · Through ${reliableFy}`,
-      value: String(issueCount),
+      value: String(animatedIssues ?? issueCount),
       note:
         issueCount === 0
           ? 'No inconsistencies found'
@@ -121,7 +186,7 @@ export default function OverviewCards({ years = [], issues = [] }) {
         {cards.map((card) => (
           <div
             key={card.title}
-            className="border border-slate-200 bg-white p-5"
+            className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
           >
             <p className="text-xs font-semibold uppercase tracking-wider text-[#1B2838]/75 tabular-nums">
               {card.title}

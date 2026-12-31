@@ -94,6 +94,11 @@ function CustomTooltip({ active, payload, label }) {
 }
 
 export default function FinancialChart({ years = [] }) {
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   const data = [...(Array.isArray(years) ? years : [])]
     .filter((item) => item && item.year !== null && item.year !== undefined)
     .sort((a, b) => Number(a.year) - Number(b.year))
@@ -165,7 +170,8 @@ export default function FinancialChart({ years = [] }) {
                   dataKey="revenue"
                   name="Revenue (₹ lakh)"
                   fill="#A862B8"
-                  isAnimationActive={false}
+                  isAnimationActive={!prefersReducedMotion}
+                  animationDuration={650}
                   maxBarSize={36}
                 >
                   {data.map((entry) => (
@@ -179,7 +185,8 @@ export default function FinancialChart({ years = [] }) {
                   dataKey="profit"
                   name="Profit / Loss (₹ lakh)"
                   fill="#1B2838"
-                  isAnimationActive={false}
+                  isAnimationActive={!prefersReducedMotion}
+                  animationDuration={650}
                   maxBarSize={36}
                 >
                   {data.map((entry) => (

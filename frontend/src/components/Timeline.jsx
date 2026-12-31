@@ -64,8 +64,13 @@ function YearRow({ entry }) {
           </ul>
         )}
 
-        {expanded && (
-          <div className="mt-4 border-l-2 border-[#5B2A66] pl-4 text-xs leading-relaxed text-[#1B2838]/80">
+        <div
+          aria-hidden={!expanded}
+          className={`grid transition-all duration-200 motion-reduce:transition-none print:grid-rows-[1fr] ${
+            expanded ? 'mt-4 grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 print:mt-4 print:opacity-100'
+          }`}
+        >
+          <div className="overflow-hidden border-l-2 border-[#5B2A66] pl-4 text-xs leading-relaxed text-[#1B2838]/80">
             {entry.source ? (
               <p>
                 <span className="font-semibold text-[#1B2838]">
@@ -82,7 +87,7 @@ function YearRow({ entry }) {
               <p>No Accounts form was filed for {fyLabel}.</p>
             )}
           </div>
-        )}
+        </div>
       </div>
     </li>
   );

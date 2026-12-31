@@ -11,10 +11,13 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 }
 
 import { analyzeFile, getStory } from './api/client';
+import AskChat from './components/AskChat';
 import CompareYears from './components/CompareYears';
 import FinancialChart from './components/FinancialChart';
 import IssueList from './components/IssueList';
 import OverviewCards from './components/OverviewCards';
+import RawVsStory from './components/RawVsStory';
+import SearchModal from './components/SearchModal';
 import Timeline from './components/Timeline';
 import UploadBox from './components/UploadBox';
 import App from './App';
@@ -151,7 +154,9 @@ describe('States & edge cases', () => {
 
     const expandBtn = screen.getAllByRole('button', { name: /Show source filings/i })[0];
     fireEvent.click(expandBtn);
-    expect(screen.getByText(/Primary accounts filing:/i)).toBeInTheDocument();
+    expect(expandBtn).toHaveAttribute('aria-expanded', 'true');
+    const firstYearLi = document.getElementById('year-2025');
+    expect(firstYearLi).toHaveTextContent(/Primary accounts filing:/i);
   });
 
   it('shows latest reliable year on every OverviewCard and never compares against unreliable 2023-24', () => {
@@ -274,7 +279,82 @@ describe('App integration', () => {
     const sidebar = screen.getByRole('navigation', { name: /Dashboard sections/i });
     expect(sidebar).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Collapse sidebar/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /See the problems/i })).toHaveAttribute('href', '#problems');
+    expect(screen.getByRole('button', { name: /Tools/i })).toBeInTheDocument();
+    expect(screen.getByText(/Take-home demo\. The company is made up\./i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Directors & Loans/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Settings/i })).toBeInTheDocument();
+  });
+
+  it('AskChat sends suggested question with payload, shows basic mode label, and offers Retry on failure', async () => {
+    const customPayload = { company: 'Test Co', filings: [] };
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new Error('Network down'))
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => ({
+          answer: 'In 2024-25, revenue was 1124.6 lakhs.',
+          mode: 'basic',
+        }),
+      });
+
+    render(<AskChat companyName="Test Co" uploadedPayload={customPayload} />);
+    fireEvent.click(screen.getByRole('button', { name: /Ask about this company/i }));
+    fireEvent.click(screen.getByRole('button', { name: /How is the company doing\?/i }));
+
+    expect(await screen.findByRole('button', { name: /Retry/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+
+    expect(await screen.findByText(/In 2024-25, revenue was 1124\.6 lakhs\./i)).toBeInTheDocument();
+    expect(screen.getByText(/basic mode/i)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/ask',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          question: 'How is the company doing?',
+          payload: customPayload,
+        }),
+      })
+    );
+  });
+
+  it('RawVsStory renders actual raw records from rawFilings without hardcoding', () => {
+    const raw = [
+      { id: 'S1081', form: 'Accounts', filed: '29/10/2019', financial_year: '2018-19', unit: 'lakhs', revenue: 214.7, profit: 18.2 },
+      { id: 'S1239', form: 'Accounts', filed: '2024-10-30', financial_year: '2023-24', unit: 'lakhs', revenue: 8.91, profit: 0.77 },
+    ];
+    const { container } = render(
+      <RawVsStory rawFilings={raw} years={LIVE_STORY.years} issues={LIVE_STORY.issues} />
+    );
+    expect(screen.getByText(/Raw filings vs the story/i)).toBeInTheDocument();
+    expect(screen.getByText(/29\/10\/2019/)).toBeInTheDocument();
+
+    const preBlocks = Array.from(container.querySelectorAll('pre'));
+    const pre2023 = preBlocks.find((el) => el.textContent.includes('S1239'));
+    expect(pre2023).toBeTruthy();
+    expect(pre2023.textContent).toContain('"revenue": 8.91');
+    expect(pre2023.textContent).toContain('"unit": "lakhs"');
+  });
+
+  it('SearchModal filters results, shows no results message, and closes on Escape', () => {
+    const onClose = vi.fn();
+    render(
+      <SearchModal
+        open={true}
+        onClose={onClose}
+        years={LIVE_STORY.years}
+        issues={LIVE_STORY.issues}
+      />
+    );
+    const input = screen.getByLabelText(/Search years, events, and problems/i);
+    fireEvent.change(input, { target: { value: 'zzznonexistent' } });
+    expect(screen.getByText(/No results found/i)).toBeInTheDocument();
+
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalled();
   });
 });
